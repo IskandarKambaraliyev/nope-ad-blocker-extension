@@ -225,6 +225,17 @@ label.row {
   color: var(--muted);
 }
 
+.row-sub a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 2px;
+}
+
+.row-sub a:hover {
+  text-decoration-color: currentColor;
+}
+
 .badge {
   flex: none;
   font-size: 11.5px;

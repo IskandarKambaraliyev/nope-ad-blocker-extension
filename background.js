@@ -11,6 +11,9 @@
 
 import {
   RULESETS,
+  WHATS_NEW_URL,
+  ANNOUNCED_VERSIONS,
+  compareVersions,
   withDefaults,
   normalizeHost,
   isValidHost,
@@ -51,7 +54,7 @@ let settingsCache = null;
 
 function getSettings() {
   settingsCache ??= chrome.storage.local
-    .get(['enabled', 'lists', 'cosmetic', 'allowlist', 'customRules'])
+    .get(['enabled', 'lists', 'cosmetic', 'allowlist', 'customRules', 'whatsNew'])
     .then(withDefaults);
   return settingsCache;
 }
@@ -250,6 +253,10 @@ const actions = {
     await saveSettings({ cosmetic: { ...cosmetic, [id]: Boolean(enabled) } });
     // The cookie option also switches the EasyList Cookie List's network rules.
     if (id === 'cookies') await syncRulesets();
+  },
+
+  async setWhatsNew({ enabled }) {
+    await saveSettings({ whatsNew: Boolean(enabled) });
   },
 
   async addCustomRule({ host, selector }) {
@@ -529,7 +536,25 @@ async function init() {
   if (alarm?.periodInMinutes !== 2) await chrome.alarms.create(STATS_ALARM, { periodInMinutes: 2 });
 }
 
-chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+/**
+ * After an update past a release with notes, opens the What's new page once, in a new tab, so
+ * the visitor sees what changed. Off in Settings, it stays quiet.
+ */
+async function showWhatsNew(previousVersion) {
+  const version = chrome.runtime.getManifest().version;
+  if (!previousVersion || compareVersions(version, previousVersion) <= 0) return;
+  const announced = ANNOUNCED_VERSIONS.some(
+    (v) => compareVersions(v, previousVersion) > 0 && compareVersions(v, version) <= 0,
+  );
+  if (!announced || !(await getSettings()).whatsNew) return;
+  const url = new URL(WHATS_NEW_URL);
+  url.searchParams.set('from', previousVersion);
+  url.searchParams.set('to', version);
+  await chrome.tabs.create({ url: url.href }).catch(() => {});
+}
+
+chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
+  if (reason === 'update') showWhatsNew(previousVersion).catch(() => {});
   if (reason === 'install') {
     await chrome.storage.local.set({ ...withDefaults({}), stats: { ...emptyStats(), lastTs: Date.now() } });
     settingsCache = null;

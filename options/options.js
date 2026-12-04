@@ -150,6 +150,8 @@ function render() {
   const on = settings.enabled;
   $('master').checked = on;
   enhanceSwitch($('master'));
+  $('whatsNew').checked = settings.whatsNew;
+  enhanceSwitch($('whatsNew'));
   swapText($('masterTitle'), on ? 'Protection is on' : 'Protection is off');
   swapText($('masterSub'), on ? 'Blocking in every tab' : 'Nothing is being blocked');
   if (lastEnabled !== null && lastEnabled !== on) play(document.querySelector('.mark'), 'stamp', 600);
@@ -298,6 +300,7 @@ function showError(el, message) {
 }
 
 $('master').addEventListener('change', (e) => update('setEnabled', { enabled: e.target.checked }));
+$('whatsNew').addEventListener('change', (e) => update('setWhatsNew', { enabled: e.target.checked }));
 
 $('allowForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -330,8 +333,8 @@ $('resetStats').addEventListener('click', async () => {
 });
 
 $('exportBtn').addEventListener('click', () => {
-  const { enabled, lists, cosmetic, allowlist, customRules } = settings;
-  const data = { app: 'nope', version: 1, exportedAt: new Date().toISOString(), enabled, lists, cosmetic, allowlist, customRules };
+  const { enabled, lists, cosmetic, allowlist, customRules, whatsNew } = settings;
+  const data = { app: 'nope', version: 1, exportedAt: new Date().toISOString(), enabled, lists, cosmetic, allowlist, customRules, whatsNew };
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: 'nope-settings.json' });
   a.click();
