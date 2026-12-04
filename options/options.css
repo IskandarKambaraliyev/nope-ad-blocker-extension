@@ -241,6 +241,8 @@ label.row {
   display: none;
 }
 
+/* The ui project's switch (lib/switch.js): a track, an indicator that fades the checked
+   colour in, and an SVG thumb whose edges spring separately, so it stretches as it slides. */
 input[role='switch'] {
   position: absolute;
   opacity: 0;
@@ -251,29 +253,14 @@ input[role='switch'] {
 
 .switch {
   position: relative;
+  display: block;
   flex: none;
   width: 38px;
   height: 22px;
+  padding: 3px;
   border-radius: 999px;
   background: var(--track);
-  transition:
-    background 0.18s ease,
-    opacity 0.25s ease;
-}
-
-.switch > span {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  transition:
-    transform 0.22s cubic-bezier(0.3, 0.7, 0.4, 1.2),
-    width 0.15s ease,
-    background 0.18s ease;
+  transition: opacity 0.25s ease;
 }
 
 .switch.big {
@@ -281,22 +268,27 @@ input[role='switch'] {
   height: 26px;
 }
 
-.switch.big > span {
-  width: 20px;
-  height: 20px;
-}
-
-input:checked + .switch {
+.switch-indicator {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: var(--on);
+  pointer-events: none;
 }
 
-input:checked + .switch > span {
-  background: var(--on-fg);
-  transform: translateX(16px);
+.switch-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: #ffffff;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.25));
+  transition: fill 0.2s ease;
 }
 
-input:checked + .switch.big > span {
-  transform: translateX(18px);
+input:checked + .switch .switch-thumb {
+  fill: var(--on-fg);
 }
 
 input:focus-visible + .switch {
@@ -670,23 +662,6 @@ body:not(.ready) *::after {
   70% {
     transform: scale(1.08) rotate(4deg);
   }
-}
-
-/* Switches: the knob stretches while pressed, like a native toggle. */
-label.row:active input:not(:disabled) + .switch > span {
-  width: 20px;
-}
-
-label.row:active input:not(:disabled):checked + .switch > span {
-  transform: translateX(12px);
-}
-
-.master:active .switch.big > span {
-  width: 24px;
-}
-
-.master:active input:checked + .switch.big > span {
-  transform: translateX(14px);
 }
 
 @media (max-width: 620px) {

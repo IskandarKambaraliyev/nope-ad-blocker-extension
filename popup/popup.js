@@ -1,5 +1,6 @@
 import { send, formatCount, formatFull } from '../lib/shared.js';
-import { swapText, tweenNumber, resetNumber, crossfade, play, expand, collapse, rise } from '../lib/motion.js';
+import { swapText, swapLayer, tweenNumber, play, expand, collapse, rise } from '../lib/motion.js';
+import { enhanceSwitch, updateSwitches } from '../lib/switch.js';
 
 const $ = (id) => document.getElementById(id);
 const app = document.querySelector('.app');
@@ -52,31 +53,34 @@ const COPY = {
 
 /** What the last render showed, so only real changes animate. */
 let shown = null;
-/** Whether the hero shows the blocked count or a short status line. */
-let countMode = null;
+/** What the hero's big line shows: 'number', or the status line's text. */
+let countKey = null;
 
-/** The hero's big line: counts up to the number, or crossfades to a status line. */
+/**
+ * The hero's big line: counts up to the number, or crossfades to a short status line. Each
+ * is its own text layer with its own size, so they blur into each other in place.
+ */
 function renderCount(view, s, copy) {
   const el = $('pageCount');
-  const mode = view === 'on' ? 'number' : 'text';
-  if (mode === countMode) {
-    // While switching modes, the switch itself shows the latest value when it lands.
-    if (mode === 'number' && !el._nopeQueue) tweenNumber(el, s.pageCount, formatFull);
-    if (mode === 'text') swapText(el, copy.count);
+  const key = view === 'on' ? 'number' : copy.count;
+  if (key === countKey) {
+    if (key === 'number') tweenNumber(el._layers.active, s.pageCount, formatFull);
     return;
   }
-  const first = countMode === null;
-  countMode = mode;
-  resetNumber(el);
-  if (mode === 'text') el.dataset.text = copy.count;
-  else delete el.dataset.text;
-  const apply = () => {
-    el.classList.toggle('small', mode === 'text');
-    if (mode === 'number') tweenNumber(el, state.pageCount, formatFull, { from: 0 });
-    else el.textContent = el.dataset.text;
-  };
-  if (first) apply();
-  else crossfade(el, apply);
+  const first = countKey === null;
+  countKey = key;
+  swapLayer(
+    el,
+    (layer) => {
+      if (key === 'number') {
+        tweenNumber(layer, state.pageCount, formatFull, { from: 0 });
+      } else {
+        layer.classList.add('count-text');
+        layer.textContent = key;
+      }
+    },
+    { keep: true, instant: first },
+  );
 }
 
 function render() {
@@ -89,7 +93,7 @@ function render() {
   $('master').checked = s.enabled;
   swapText($('masterLabel'), s.enabled ? 'On' : 'Off');
 
-  swapText($('statusText'), copy.status);
+  swapText($('statusText'), copy.status, { resize: true });
   renderCount(view, s, copy);
   swapText($('countLabel'), copy.label);
 
@@ -148,6 +152,10 @@ function render() {
   tweenNumber($('statTotal'), s.stats.total, formatCount, from);
   tweenNumber($('statAds'), s.stats.byList?.ads, formatCount, from);
   tweenNumber($('statTrackers'), s.stats.byList?.trackers, formatCount, from);
+
+  // The switches follow their checkboxes; the first render sets them up in place.
+  document.querySelectorAll('input[role="switch"]').forEach(enhanceSwitch);
+  updateSwitches();
 
   // The switches' icons play when their setting changes (not when the popup opens).
   const now = { enabled: s.enabled, tab: tabToggle.checked, site: siteToggle.checked };

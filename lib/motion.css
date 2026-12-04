@@ -1,0 +1,28 @@
+/* Text layers for swapText/swapLayer (lib/motion.js), the ui project's AnimatedText: while
+   text changes, old and new share one grid cell and crossfade through a blur. At rest the
+   element is plain text again. */
+.at {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  justify-items: start;
+}
+
+.at > .at-layer {
+  grid-area: 1 / 1;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Sized to its text, so a resize can measure where it is heading. */
+.at > .at-fit {
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+}
+
+.at > [data-state='exiting'] {
+  pointer-events: none;
+  user-select: none;
+}

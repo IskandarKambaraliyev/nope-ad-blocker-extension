@@ -1,5 +1,6 @@
 import { RULESETS, COSMETIC, send, formatFull, formatCount, normalizeHost, isValidHost } from '../lib/shared.js';
 import { EASE, swapText, tweenNumber, play, expand, collapse, rise } from '../lib/motion.js';
+import { enhanceSwitch, updateSwitches } from '../lib/switch.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -101,6 +102,8 @@ function setSwitch(row, { checked, disabled, badge = '' }) {
   const input = row.querySelector('input');
   input.checked = checked;
   input.disabled = disabled;
+  // Set up after the first value is in, so a new row's switch starts in place.
+  enhanceSwitch(input);
   row.querySelector('.badge').textContent = badge;
 }
 
@@ -146,6 +149,7 @@ let lastEnabled = null;
 function render() {
   const on = settings.enabled;
   $('master').checked = on;
+  enhanceSwitch($('master'));
   swapText($('masterTitle'), on ? 'Protection is on' : 'Protection is off');
   swapText($('masterSub'), on ? 'Blocking in every tab' : 'Nothing is being blocked');
   if (lastEnabled !== null && lastEnabled !== on) play(document.querySelector('.mark'), 'stamp', 600);
@@ -211,6 +215,8 @@ function render() {
   toggleNote($('ruleEmpty'), hosts.length === 0);
 
   renderStats();
+  // Switches slide to whatever this render set them to.
+  updateSwitches();
 
   if (first) {
     first = false;
