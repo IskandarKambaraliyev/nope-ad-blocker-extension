@@ -34,16 +34,35 @@
   let desired = {};
   let tabId = null;
   let generation = 0;
-  let customStyle = null;
+  const styles = {};
+
+  // Top-level pages ask once for their site's element hiding from the filter lists. The answer
+  // also carries the tab id, which the pause check needs. Frames keep to the static CSS.
+  const isTop = window.top === window;
+  const siteRules = (() => {
+    if (!isTop) return Promise.resolve(null);
+    try {
+      return chrome.runtime.sendMessage({ type: 'pageCosmetics' }).then(
+        (res) => (res && res.ok ? res.data : null),
+        () => null,
+      );
+    } catch {
+      return Promise.resolve(null); // extension was reloaded
+    }
+  })();
 
   async function getTabId() {
-    if (tabId === null) {
-      try {
-        const res = await chrome.runtime.sendMessage({ type: 'whoami' });
-        tabId = res && res.ok ? res.data : -1;
-      } catch {
-        tabId = -1;
-      }
+    if (tabId !== null) return tabId;
+    const site = await siteRules;
+    if (site) {
+      tabId = site.tabId;
+      return tabId;
+    }
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'whoami' });
+      tabId = res && res.ok ? res.data : -1;
+    } catch {
+      tabId = -1;
     }
     return tabId;
   }
@@ -65,16 +84,17 @@
     }
   }
 
-  function applyCustom(selectors) {
+  /** One <style> per source; a selector this browser rejects is dropped, not the whole rule. */
+  function setStyle(key, selectors) {
     const valid = selectors.filter(validSelector);
     if (!valid.length) {
-      if (customStyle) customStyle.remove();
-      customStyle = null;
+      if (styles[key]) styles[key].remove();
+      delete styles[key];
       return;
     }
-    if (!customStyle) customStyle = document.createElement('style');
-    customStyle.textContent = `${valid.join(',\n')} { display: none !important; }`;
-    if (!customStyle.isConnected) (document.head || root).appendChild(customStyle);
+    const el = (styles[key] ??= document.createElement('style'));
+    el.textContent = `${valid.join(',\n')} { display: none !important; }`;
+    if (!el.isConnected) (document.head || root).appendChild(el);
   }
 
   async function refresh() {
@@ -89,17 +109,21 @@
     }
     const pausedTabs = Array.isArray(session.pausedTabs) ? session.pausedTabs : [];
     const paused = pausedTabs.length > 0 && pausedTabs.includes(await getTabId());
+    const site = await siteRules;
     if (gen !== generation) return; // a newer refresh is running
 
     const cosmetic = { generic: true, cookies: true, ...(local.cosmetic || {}) };
     const off = local.enabled === false || matches(topHost, local.allowlist || []) || paused;
     desired = {
       [ATTR_OFF]: off,
-      [ATTR_GENERIC_OFF]: !cosmetic.generic,
+      // $generichide exceptions in the lists switch generic hiding off for their site.
+      [ATTR_GENERIC_OFF]: !cosmetic.generic || Boolean(site && site.generichide),
       [ATTR_COOKIES_OFF]: !cosmetic.cookies,
     };
     applyAttributes();
-    applyCustom(off ? [] : (local.customRules || {})[frameHost] || []);
+    setStyle('custom', off ? [] : (local.customRules || {})[frameHost] || []);
+    setStyle('siteAds', off || !cosmetic.generic || !site ? [] : site.ads);
+    setStyle('siteCookies', off || !cosmetic.cookies || !site ? [] : site.cookies);
   }
 
   // Some frameworks rewrite <html> attributes during hydration — put ours back.

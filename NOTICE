@@ -1,0 +1,25 @@
+Nope — third-party notices
+
+Nope's own code is released under the MIT License (see LICENSE).
+
+Nope also ships community filter lists, in filters/third-party/, and the rules compiled
+from them: rules/ads.json, rules/trackers.json, rules/cookies.json, rules/cosmetic.json,
+rules/labels.json and content/generic.css. Those lists and everything derived from them
+remain under their authors' licences:
+
+- EasyList and EasyPrivacy
+  © The EasyList authors — https://easylist.to/
+  Dual-licensed under the GNU GPL v3 and Creative Commons Attribution-ShareAlike 3.0
+  (https://easylist.to/pages/licence.html). Nope uses them under CC BY-SA 3.0, and offers
+  the rules derived from them under the same licence.
+
+- RU AdList (RU, UA, UZ, KZ)
+  © The RU AdList authors — https://forums.lanik.us/viewforum.php?f=102
+  Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/).
+
+- EasyList Cookie List
+  © The EasyList authors — https://easylist.to/
+  Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/).
+
+The lists were adapted: filters that Chrome's declarativeNetRequest engine cannot express
+were left out, and the rest were converted to its rule format.

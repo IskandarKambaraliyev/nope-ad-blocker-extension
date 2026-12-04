@@ -27,20 +27,44 @@ The toolbar badge shows how many requests were blocked on the current page. The 
 
 **Settings** (popup → Settings) has lifetime statistics, the filter-list switches, cookie-banner hiding, allowed sites, the hidden elements you've saved, and JSON export/import.
 
+## Filter lists
+
+Nope combines its own hand-picked lists with the community lists most ad blockers use:
+
+| Ruleset | Lists | Switched by |
+| --- | --- | --- |
+| `ads` | Nope's `filters/ads.txt`, [EasyList](https://easylist.to/), [RU AdList](https://forums.lanik.us/viewforum.php?f=102) (Russian, Ukrainian, Uzbek and Kazakh sites) | Settings → Ads |
+| `trackers` | Nope's `filters/trackers.txt`, [EasyPrivacy](https://easylist.to/) | Settings → Trackers & analytics |
+| `annoyances` | Nope's `filters/annoyances.txt` | Settings → Annoyances |
+| `cookies` | [EasyList Cookie List](https://easylist.to/) | Settings → Hide cookie banners |
+
+`scripts/build-rules.mjs` compiles roughly 190,000 filters into about 21,000 declarativeNetRequest rules (Chrome guarantees an extension 30,000). Plain `||domain^` filters with the same options are merged into a few large rules, which is how they fit. It also compiles the lists' element-hiding filters: generic ones into `content/generic.css`, site-specific ones into `rules/cosmetic.json`. The build prints what it compiled and what it had to skip.
+
+Chrome's engine cannot express some filters, so they are skipped: regular-expression filters, `$popup`, `$csp`, `$removeparam`, scriptlets (`##+js`) and procedural element hiding (`:has-text()` and the like). The generic part of the Cookie List (about 15,000 selectors) is also left out to keep pages light; Nope's own `content/cosmetic.css` covers the big consent tools, and the list's network rules and site-specific rules still apply.
+
+To update the community lists:
+
+```bash
+npm run update-lists   # downloads the latest lists into filters/third-party/
+npm run build          # recompiles rules/ and content/generic.css
+```
+
+Then test, raise the version in `manifest.json`, and publish. The lists stay under their own licences; see [NOTICE](NOTICE).
+
 ## How it works
 
-- **Network blocking** uses Chrome's built-in `declarativeNetRequest` engine with three static rulesets (`rules/ads.json`, `rules/trackers.json`, `rules/annoyances.json`). Chrome applies them itself, so blocking keeps working while the service worker sleeps and costs almost nothing.
+- **Network blocking** uses Chrome's built-in `declarativeNetRequest` engine with four static rulesets (`rules/ads.json`, `rules/trackers.json`, `rules/annoyances.json`, `rules/cookies.json`). Chrome applies them itself, so blocking keeps working while the service worker sleeps and costs almost nothing. Rule priorities: list blocks 1, Nope's own blocks 2, script stubs 3, list exceptions (`@@`) 4, `$important` blocks 5, the user's pause/allow rules 100.
 - **Script stubs** (`stubs/`): instead of plain-blocking Google Publisher Tag, AdSense, Analytics and Tag Manager, Nope serves small inert replacements. Pages that call `googletag.cmd.push(…)` or wait for an analytics `hitCallback`/`event_callback` before following a link keep working.
 - **Pause this tab**: a session-scoped `allow` rule limited to that tab id (priority 100, above every list rule).
 - **Allow this site**: one dynamic `allowAllRequests` rule listing every allowed domain.
 - **Master switch**: enables or disables the static rulesets.
-- **Page cleanup** (`content/cosmetic.css`) is injected before the page renders, so ads don't flash. Each rule is gated on an attribute of `<html>` that `content/cosmetic.js` sets from the shared state, which lets pause/allow/off take effect instantly without a reload.
+- **Page cleanup**: `content/cosmetic.css` (Nope's own, every frame) and `content/generic.css` (the lists' generic filters, top-level pages) are injected before the page renders, so ads don't flash. Each rule is gated on an attribute of `<html>` that `content/cosmetic.js` sets from the shared state, which lets pause/allow/off take effect instantly without a reload. Each top-level page also asks the service worker for its site's filters from `rules/cosmetic.json` (matched on the host, its parent domains and `name.*` forms, minus the lists' `#@#` exceptions) and injects them.
 - **Statistics** come from `declarativeNetRequest.getMatchedRules`, polled every 2 minutes within Chrome's rate limit (20 calls per 10 minutes).
-- Domain rules apply only to **third-party** requests. That way ad and analytics companies' own dashboards (Hotjar, Mixpanel and so on) still work when you visit them directly.
+- Nope's own domain rules apply only to **third-party** requests. That way ad and analytics companies' own dashboards (Hotjar, Mixpanel and so on) still work when you visit them directly. The community lists keep their own options.
 
 ## Editing the filter lists
 
-The lists you edit are `filters/*.txt`, written in a subset of Adblock Plus syntax:
+Nope's own lists are `filters/*.txt`, written in a subset of Adblock Plus syntax (the same subset the community lists are compiled with):
 
 ```
 ||example.com^                         block a domain and its subdomains
@@ -54,7 +78,7 @@ The lists you edit are `filters/*.txt`, written in a subset of Adblock Plus synt
 Plain `||domain^` lines take the list's `! @default third-party` option. After editing, rebuild and reload:
 
 ```bash
-npm run build      # filters/*.txt → rules/*.json, and regenerates icons/
+npm run build      # filters → rules/, content/generic.css, and regenerates icons/
 ```
 
 Then click the reload icon on Nope's card in `chrome://extensions`.
@@ -74,10 +98,11 @@ The Chrome Web Store asks you to justify each permission:
 
 ## Limitations
 
-- The built-in lists are curated for precision: about 220 rules covering the major ad, tracking and pop-up networks, including Russian-language and CIS networks. They are much smaller than EasyList's tens of thousands of rules. Add domains to `filters/*.txt` to widen coverage. Chrome allows 30,000+ static rules.
+- Filters Chrome's engine cannot express are skipped (see Filter lists). Some sites need those — scriptlets in particular — to remove every ad.
+- The community lists are a snapshot taken at build time; they update when a new version of Nope is published.
 - YouTube video ads come from the same servers as the videos, so network blocking can't remove them.
 - Chrome doesn't allow extensions to run on `chrome://` pages or the Chrome Web Store.
 
 ## License
 
-[MIT](LICENSE) © 2026 Takhirjanovich
+[MIT](LICENSE) © 2026 Takhirjanovich. The bundled community filter lists keep their own licences; see [NOTICE](NOTICE).

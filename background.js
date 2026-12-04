@@ -19,9 +19,11 @@ import {
   isSupportedUrl,
 } from './lib/shared.js';
 
-const RULESET_IDS = RULESETS.map((r) => r.id);
+/** Filter lists switched in Settings, plus "cookies", which follows the cookie-banner option. */
+const LIST_IDS = RULESETS.map((r) => r.id);
+const RULESET_IDS = [...LIST_IDS, 'cookies'];
 const ALLOWLIST_RULE_ID = 1;
-const USER_ALLOW_PRIORITY = 100; // beats list rules (block = 1, redirect = 2, exceptions = 3)
+const USER_ALLOW_PRIORITY = 100; // beats every list rule (1–5, see scripts/build-rules.mjs)
 
 const ICON_ON = { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' };
 const ICON_OFF = { 16: 'icons/off-16.png', 32: 'icons/off-32.png' };
@@ -82,7 +84,9 @@ function serial(fn) {
 
 async function syncRulesets() {
   const s = await getSettings();
-  const enableRulesetIds = RULESET_IDS.filter((id) => s.enabled && s.lists[id]);
+  const enableRulesetIds = RULESET_IDS.filter(
+    (id) => s.enabled && (id === 'cookies' ? s.cosmetic.cookies : s.lists[id]),
+  );
   const disableRulesetIds = RULESET_IDS.filter((id) => !enableRulesetIds.includes(id));
   await chrome.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds, disableRulesetIds });
 }
@@ -227,7 +231,7 @@ const actions = {
   },
 
   async setList({ id, enabled }) {
-    if (!RULESET_IDS.includes(id)) throw new Error('Unknown list');
+    if (!LIST_IDS.includes(id)) throw new Error('Unknown list');
     const { lists } = await getSettings();
     await saveSettings({ lists: { ...lists, [id]: Boolean(enabled) } });
     await syncRulesets();
@@ -237,6 +241,8 @@ const actions = {
     const { cosmetic } = await getSettings();
     if (!(id in cosmetic)) throw new Error('Unknown option');
     await saveSettings({ cosmetic: { ...cosmetic, [id]: Boolean(enabled) } });
+    // The cookie option also switches the EasyList Cookie List's network rules.
+    if (id === 'cookies') await syncRulesets();
   },
 
   async addCustomRule({ host, selector }) {
@@ -338,16 +344,30 @@ const contentActions = {
   whoami(_msg, sender) {
     return sender.tab?.id ?? -1;
   },
+  /** Sent by every top-level page as it starts: its tab and the element hiding for its site. */
+  async pageCosmetics(_msg, sender) {
+    let hostname = '';
+    try {
+      hostname = new URL(sender.url).hostname;
+    } catch {
+      // not a page with a host
+    }
+    const hide = hostname ? await cosmeticsFor(hostname) : { ads: [], cookies: [], generichide: false };
+    return { tabId: sender.tab?.id ?? -1, ...hide };
+  },
   async addCustomRule(msg, sender) {
     return actions.addCustomRule({ host: hostFromUrl(sender.url), selector: msg.selector });
   },
 };
 
+// Read-only handlers answer at once instead of waiting behind mutations.
+const READ_ONLY = new Set([actions.getPopupState, contentActions.whoami, contentActions.pageCosmetics]);
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const fromExtension = sender.id === chrome.runtime.id && sender.url?.startsWith(chrome.runtime.getURL(''));
   const handler = fromExtension ? actions[msg?.type] || contentActions[msg?.type] : contentActions[msg?.type];
   if (!handler) return false;
-  const needsQueue = handler !== actions.getPopupState && handler !== contentActions.whoami;
+  const needsQueue = !READ_ONLY.has(handler);
   const run = () => handler(msg, sender);
   (needsQueue ? serial(run) : Promise.resolve().then(run)).then(
     (data) => sendResponse({ ok: true, data }),
@@ -355,6 +375,57 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   );
   return true;
 });
+
+// ---------------------------------------------------------------------------
+// Site-specific element hiding (compiled from the lists into rules/cosmetic.json)
+// ---------------------------------------------------------------------------
+
+let cosmeticIndex = null;
+function getCosmeticIndex() {
+  cosmeticIndex ??= fetch(chrome.runtime.getURL('rules/cosmetic.json'))
+    .then((r) => r.json())
+    .then((data) => ({
+      selectors: data.selectors,
+      cookies: data.cookies,
+      hosts: new Map(Object.entries(data.hosts)),
+      except: new Map(Object.entries(data.except)),
+      generichide: new Set(data.generichide),
+      elemhide: new Set(data.elemhide),
+    }));
+  return cosmeticIndex;
+}
+
+/** The host, its parent domains, and their "name.*" forms, the ways filter lists name sites. */
+function hostKeys(hostname) {
+  const labels = hostname.toLowerCase().replace(/\.$/, '').split('.');
+  const keys = [];
+  for (let i = 0; i < labels.length - 1; i++) {
+    const rest = labels.slice(i);
+    keys.push(rest.join('.'));
+    // "rezka.*" matches rezka.ag and rezka.co.uk alike: drop a one- or two-label suffix.
+    keys.push(`${rest.slice(0, -1).join('.')}.*`);
+    if (rest.length >= 3) keys.push(`${rest.slice(0, -2).join('.')}.*`);
+  }
+  return keys;
+}
+
+async function cosmeticsFor(hostname) {
+  const index = await getCosmeticIndex();
+  const keys = hostKeys(hostname);
+  if (keys.some((k) => index.elemhide.has(k))) return { ads: [], cookies: [], generichide: true };
+  const hide = new Set(index.hosts.get('*'));
+  const unhide = new Set();
+  for (const key of keys) {
+    for (const id of index.hosts.get(key) ?? []) hide.add(id);
+    for (const id of index.except.get(key) ?? []) unhide.add(id);
+  }
+  const ads = [];
+  const cookies = [];
+  for (const id of hide) {
+    if (!unhide.has(id)) (index.cookies[id] === '1' ? cookies : ads).push(index.selectors[id]);
+  }
+  return { ads, cookies, generichide: keys.some((k) => index.generichide.has(k)) };
+}
 
 // ---------------------------------------------------------------------------
 // Statistics (lifetime counters from getMatchedRules)

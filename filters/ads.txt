@@ -18,6 +18,9 @@
 ||securepubads.g.doubleclick.net/tag/js/gpt.js$script,redirect=gpt.js
 ||googletagservices.com/tag/js/gpt.js$script,redirect=gpt.js
 ||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=adsbygoogle.js
+! Google IMA, the ad SDK most web video players load. EasyList blocks it outright; the stand-in
+! answers "no ads", so players go straight to the video instead of failing on a missing script.
+||imasdk.googleapis.com/js/sdkloader/ima3.js$script,redirect=ima.js
 
 ! — Big platforms ------------------------------------------------------------
 ||amazon-adsystem.com^

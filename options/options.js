@@ -49,7 +49,7 @@ function render() {
       switchRow({
         title: list.name,
         sub: list.description,
-        badge: ruleCounts[list.id] ? `${formatFull(ruleCounts[list.id])} rules` : '',
+        badge: ruleCounts[list.id] ? `${formatFull(ruleCounts[list.id])} filters` : '',
         checked: settings.lists[list.id],
         disabled: !on,
         onChange: (v) => update('setList', { id: list.id, enabled: v }),
@@ -228,10 +228,10 @@ chrome.commands.getAll().then((commands) => {
   $('shortcutSub').textContent = shortcut ? `Keyboard shortcut: ${shortcut}` : 'No shortcut assigned';
 });
 
-fetch('../rules/labels.json')
+fetch('../rules/meta.json')
   .then((r) => r.json())
-  .then((labels) => {
-    ruleCounts = Object.fromEntries(Object.entries(labels).map(([id, map]) => [id, Object.keys(map).length]));
+  .then((meta) => {
+    ruleCounts = Object.fromEntries(Object.entries(meta.rulesets).map(([id, m]) => [id, m.filters]));
     if (settings) render();
   })
   .catch(() => {});

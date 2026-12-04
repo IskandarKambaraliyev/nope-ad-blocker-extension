@@ -1,0 +1,69 @@
+{
+  "builtAt": "2026-12-04T10:58:17.980Z",
+  "rulesets": {
+    "ads": {
+      "rules": 9747,
+      "filters": 107922,
+      "sources": [
+        {
+          "title": "Nope",
+          "version": null,
+          "filters": 125
+        },
+        {
+          "title": "EasyList",
+          "version": "202612041030",
+          "filters": 80360
+        },
+        {
+          "title": "RU AdList",
+          "version": "202612041032",
+          "filters": 27437
+        }
+      ]
+    },
+    "trackers": {
+      "rules": 9466,
+      "filters": 57023,
+      "sources": [
+        {
+          "title": "Nope",
+          "version": null,
+          "filters": 84
+        },
+        {
+          "title": "EasyPrivacy",
+          "version": "202612041039",
+          "filters": 56939
+        }
+      ]
+    },
+    "annoyances": {
+      "rules": 14,
+      "filters": 14,
+      "sources": [
+        {
+          "title": "Nope",
+          "version": null,
+          "filters": 14
+        }
+      ]
+    },
+    "cookies": {
+      "rules": 1793,
+      "filters": 25433,
+      "sources": [
+        {
+          "title": "EasyList Cookie List",
+          "version": "2026-12-04 09:00 UTC",
+          "filters": 25433
+        }
+      ]
+    }
+  },
+  "cosmetic": {
+    "generic": 13931,
+    "sites": 31058,
+    "siteFilters": 51888
+  }
+}

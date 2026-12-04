@@ -7,7 +7,8 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-rules.mjs && node scripts/build-icons.mjs",
-    "package": "npm run build && rm -rf dist && mkdir -p dist && zip -rq dist/nope.zip manifest.json background.js lib content popup options rules stubs icons -x '*.DS_Store'",
+    "update-lists": "node scripts/update-lists.mjs",
+    "package": "npm run build && rm -rf dist && mkdir -p dist && zip -rq dist/nope.zip manifest.json background.js lib content popup options rules stubs icons LICENSE NOTICE -x '*.DS_Store'",
     "store-assets": "node scripts/build-store-assets.mjs"
   },
   "engines": {
