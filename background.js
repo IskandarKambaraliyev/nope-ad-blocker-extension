@@ -140,17 +140,24 @@ async function tabState(tabId, url) {
   return 'on';
 }
 
+/**
+ * Calls a callback-style action API and swallows its error. The tab may be gone by now, or be
+ * a prerendered page the action API doesn't know yet. setIcon's error skips the promise's
+ * catch and is logged as "Unchecked runtime.lastError" unless a callback reads it.
+ */
+function quietly(method, details) {
+  return new Promise((resolve) => {
+    method.call(chrome.action, details, () => resolve(chrome.runtime.lastError));
+  });
+}
+
 async function refreshAction(tabId, url) {
   const state = await tabState(tabId, url);
   const dim = state === 'off' || state === 'paused' || state === 'allowed';
-  try {
-    await Promise.all([
-      chrome.action.setIcon({ tabId, path: dim ? ICON_OFF : ICON_ON }),
-      chrome.action.setTitle({ tabId, title: TITLES[state] }),
-    ]);
-  } catch {
-    // Tab closed while we were working — nothing to do.
-  }
+  await Promise.all([
+    quietly(chrome.action.setIcon, { tabId, path: dim ? ICON_OFF : ICON_ON }),
+    quietly(chrome.action.setTitle, { tabId, title: TITLES[state] }),
+  ]);
 }
 
 async function refreshAllActions() {
@@ -504,7 +511,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
   if (!tab?.id || !isSupportedUrl(tab.url)) return;
   const paused = (await getPausedTabs()).includes(tab.id);
   await serial(() => actions.setTabPaused({ tabId: tab.id, paused: !paused }));
-  chrome.tabs.reload(tab.id);
+  chrome.tabs.reload(tab.id).catch(() => {});
 });
 
 // ---------------------------------------------------------------------------

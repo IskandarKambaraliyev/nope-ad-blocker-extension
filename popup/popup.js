@@ -221,9 +221,9 @@ $('pickBtn').addEventListener('click', async () => {
   }
 });
 
-$('reloadBtn').addEventListener('click', async () => {
+$('reloadBtn').addEventListener('click', () => {
   hideReload();
-  await chrome.tabs.reload(tab.id);
+  chrome.tabs.reload(tab.id).catch(() => {});
 });
 
 $('openSettings').addEventListener('click', () => {
