@@ -77,3 +77,7 @@ The Chrome Web Store asks you to justify each permission:
 - The built-in lists are curated for precision: about 220 rules covering the major ad, tracking and pop-up networks, including Russian-language and CIS networks. They are much smaller than EasyList's tens of thousands of rules. Add domains to `filters/*.txt` to widen coverage. Chrome allows 30,000+ static rules.
 - YouTube video ads come from the same servers as the videos, so network blocking can't remove them.
 - Chrome doesn't allow extensions to run on `chrome://` pages or the Chrome Web Store.
+
+## License
+
+[MIT](LICENSE) © 2026 Takhirjanovich

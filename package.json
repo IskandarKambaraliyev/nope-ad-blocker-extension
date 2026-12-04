@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Nope — a Manifest V3 ad & tracker blocker for Chrome",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "node scripts/build-rules.mjs && node scripts/build-icons.mjs",
