@@ -17,21 +17,29 @@
     <style>
       :host { all: initial; }
       * { box-sizing: border-box; }
+      /* Monochrome like the rest of Nope: an ink outline inside a white ring reads on any page,
+         so the page itself is never dimmed. Hovering shows it dashed; a chosen element gets it
+         solid, with a lift. */
       .box {
         position: fixed; pointer-events: none; display: none;
-        border: 2px solid #111113; border-radius: 6px;
-        background: rgba(17, 17, 19, 0.08);
-        box-shadow: 0 0 0 2px #fff, 0 0 0 9999px rgba(10, 10, 14, 0.3);
-        transition: top .06s, left .06s, width .06s, height .06s;
+        border: 2px dashed #111113; border-radius: 8px;
+        background: rgba(17, 17, 19, 0.03);
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95);
+        transition: top .06s, left .06s, width .06s, height .06s, box-shadow .2s;
       }
-      .box.locked { border-color: #ff4d6d; background: rgba(255, 77, 109, 0.16); }
+      .box.locked {
+        border-style: solid;
+        background: transparent;
+        box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgba(17, 17, 19, 0.18),
+          0 18px 44px -14px rgba(10, 10, 14, 0.5);
+      }
       .tag {
-        position: absolute; left: -2px; bottom: 100%; margin-bottom: 6px;
+        position: absolute; left: -2px; bottom: 100%; margin-bottom: 8px;
         font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-        color: #fff; background: #111113; padding: 5px 7px; border-radius: 5px; white-space: nowrap;
+        color: #fff; background: #111113; padding: 6px 8px; border-radius: 7px; white-space: nowrap;
         max-width: 60vw; overflow: hidden; text-overflow: ellipsis;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), 0 6px 18px -6px rgba(0, 0, 0, 0.45);
       }
-      .box.locked .tag { background: #ff4d6d; }
       .box.flip .tag { bottom: auto; top: 100%; margin: 6px 0 0; }
       .bar {
         position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);

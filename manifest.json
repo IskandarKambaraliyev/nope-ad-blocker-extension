@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Nope — Ad Blocker",
   "short_name": "Nope",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Ads? Nope. Fast, private ad and tracker blocking in every tab. Pause it everywhere, or just on the tab you're on.",
   "minimum_chrome_version": "120",
   "icons": {
