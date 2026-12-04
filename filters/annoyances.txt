@@ -1,0 +1,22 @@
+! Nope filter list — Annoyances
+! @default third-party
+
+! — Push-notification prompts ---------------------------------------------------
+||onesignal.com^
+||pushengage.com^
+||izooto.com^
+||webpushr.com^
+||pushwoosh.com^
+
+! — Pop-up / exit-intent builders -----------------------------------------------
+||bounceexchange.com^
+||omappapi.com^
+||optinmonster.com^
+||load.sumo.com^
+||getsitecontrol.com^
+||hellobar.com^
+
+! — Social share widgets ---------------------------------------------------------
+||addthis.com^
+||addthisedge.com^
+||sharethis.com^

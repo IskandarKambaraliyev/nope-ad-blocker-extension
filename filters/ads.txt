@@ -1,0 +1,148 @@
+! Nope filter list — Ads
+! Syntax: a subset of Adblock Plus filters, compiled to declarativeNetRequest by
+! scripts/build-rules.mjs. Plain `||domain^` lines get the @default options below.
+! @default third-party
+
+! — Google ad stack ----------------------------------------------------------
+||doubleclick.net^
+||googlesyndication.com^
+||googleadservices.com^
+||googletagservices.com^
+||adservice.google.com^
+||2mdn.net^
+||google.com/pagead/$script,image,xmlhttprequest,ping,sub_frame
+||youtube.com/pagead/$xmlhttprequest,image,ping
+||youtube.com/api/stats/ads$xmlhttprequest,image,ping
+
+! Neutered replacements, so pages that call these libraries don't break.
+||securepubads.g.doubleclick.net/tag/js/gpt.js$script,redirect=gpt.js
+||googletagservices.com/tag/js/gpt.js$script,redirect=gpt.js
+||pagead2.googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=adsbygoogle.js
+
+! — Big platforms ------------------------------------------------------------
+||amazon-adsystem.com^
+||an.facebook.com^
+||ads.yahoo.com^
+||advertising.com^
+||atdmt.com^
+
+! — Exchanges, SSPs and DSPs -------------------------------------------------
+||adnxs.com^
+||adsrvr.org^
+||rubiconproject.com^
+||pubmatic.com^
+||openx.net^
+||casalemedia.com^
+||indexww.com^
+||criteo.com^
+||criteo.net^
+||adform.net^
+||smartadserver.com^
+||sharethrough.com^
+||triplelift.com^
+||33across.com^
+||contextweb.com^
+||lijit.com^
+||sovrn.com^
+||media.net^
+||adroll.com^
+||bidswitch.net^
+||mathtag.com^
+||yieldmo.com^
+||teads.tv^
+||gumgum.com^
+||kargo.com^
+||undertone.com^
+||improvedigital.com^
+||adition.com^
+||emxdgt.com^
+||onetag-sys.com^
+||sonobi.com^
+||rhythmone.com^
+||1rx.io^
+||adkernel.com^
+||yieldlab.net^
+||seedtag.com^
+||richaudience.com^
+||smilewanted.com^
+||smaato.net^
+||inmobi.com^
+||adcolony.com^
+||zedo.com^
+||adtechus.com^
+||adzerk.net^
+
+! — Video ad serving ---------------------------------------------------------
+||springserve.com^
+||spotxchange.com^
+||spotx.tv^
+||freewheel.tv^
+||fwmrm.net^
+||tremorhub.com^
+||lkqd.net^
+||aniview.com^
+||vidazoo.com^
+||connatix.com^
+||primis.tech^
+||unrulymedia.com^
+||innovid.com^
+||serving-sys.com^
+||flashtalking.com^
+
+! — Verification / viewability ------------------------------------------------
+||doubleverify.com^
+||adsafeprotected.com^
+||moatads.com^
+
+! — Native ads & "around the web" widgets -------------------------------------
+||taboola.com^
+||outbrain.com^
+||revcontent.com^
+||mgid.com^
+||zergnet.com^
+||adblade.com^
+||content.ad^
+||disqusads.com^
+
+! — Pop-unders and aggressive networks ----------------------------------------
+||propellerads.com^
+||popads.net^
+||popcash.net^
+||adcash.com^
+||adsterra.com^
+||exoclick.com^
+||exosrv.com^
+||juicyads.com^
+||trafficjunky.net^
+||trafficstars.com^
+||hilltopads.net^
+||a-ads.com^
+||bidvertiser.com^
+||infolinks.com^
+||yieldlove.com^
+
+! — Developer & niche ad networks ---------------------------------------------
+||carbonads.com^
+||carbonads.net^
+||buysellads.com^
+||servedby-buysellads.com^
+
+! — Russian-language & CIS ad networks ----------------------------------------
+||an.yandex.ru^
+||yandexadexchange.net^
+||yandex.ru/ads/$script,xmlhttprequest,image,sub_frame
+||adfox.ru^
+||adriver.ru^
+||begun.ru^
+||ad.mail.ru^
+||smi2.ru^
+||smi2.net^
+||lentainform.com^
+||marketgid.com^
+||directadvert.ru^
+||buzzoola.com^
+||otm-r.com^
+||between.digital^
+||adhigh.net^
+||relap.io^
+||adwile.com^

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Example News — How cities are rethinking the morning commute</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: #1d1d1f; font: 16px/1.65 Georgia, 'Times New Roman', serif; }
+  .ui { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; }
+  header.masthead { border-bottom: 1px solid #e6e6e9; }
+  .bar { max-width: 1040px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; }
+  .logo { font: 800 26px/1 Georgia, serif; letter-spacing: -0.02em; }
+  .logo span { color: #c2410c; }
+  nav { display: flex; gap: 22px; font-size: 13px; font-weight: 600; color: #55555c; }
+  .sub { padding: 8px 14px; border-radius: 999px; background: #1d1d1f; color: #fff; font-size: 12.5px; font-weight: 600; }
+  main { max-width: 1040px; margin: 0 auto; padding: 22px 28px 60px; display: grid; grid-template-columns: 1fr 300px; gap: 44px; }
+  .kicker { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #c2410c; }
+  h1 { font-size: 40px; line-height: 1.12; letter-spacing: -0.02em; margin: 8px 0 12px; }
+  .dek { font-size: 19px; color: #4a4a50; margin: 0 0 14px; }
+  .byline { font-size: 13px; color: #6b6b73; margin-bottom: 18px; }
+  .hero { height: 250px; border-radius: 10px; margin-bottom: 20px;
+    background: radial-gradient(120% 90% at 20% 10%, #fde7c8 0%, transparent 55%),
+                radial-gradient(90% 90% at 90% 80%, #c7d7f5 0%, transparent 60%),
+                linear-gradient(135deg, #f3d9b1, #9db5e0); position: relative; overflow: hidden; }
+  .hero::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: 26%; height: 4px; background: rgba(255,255,255,.7); border-radius: 2px;
+    box-shadow: 0 26px 0 rgba(255,255,255,.45), 0 52px 0 rgba(255,255,255,.3); }
+  p { margin: 0 0 16px; }
+  aside { display: flex; flex-direction: column; gap: 18px; }
+  .box { border: 1px solid #e6e6e9; border-radius: 10px; padding: 16px; }
+  .box h3 { margin: 0 0 10px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #6b6b73; }
+  .box ol { margin: 0; padding-left: 18px; font-size: 14.5px; line-height: 1.45; }
+  .box li { margin-bottom: 10px; }
+  .newsletter-promo { background: #f6f4ef; border: 0; }
+  .newsletter-promo strong { display: block; font: 700 17px/1.3 Georgia, serif; margin-bottom: 6px; }
+  .newsletter-promo p { font-size: 13.5px; color: #55555c; margin-bottom: 12px; }
+  .newsletter-promo .btn { display: inline-block; padding: 8px 14px; border-radius: 8px; background: #c2410c; color: #fff; font-size: 13px; font-weight: 600; }
+
+  /* --- Fake ads (only visible when Nope is paused) ----------------------- */
+  .ad { position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  .ad .chip { position: absolute; top: 6px; right: 6px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 3px; background: rgba(0,0,0,.45); color: #fff; }
+  .leader { max-width: 1040px; margin: 14px auto 0; height: 90px; border-radius: 6px;
+    background: linear-gradient(90deg, #ff3d6e, #ff9f1c 55%, #ffd23f); display: flex; align-items: center; justify-content: center; gap: 26px;
+    color: #fff; font-weight: 900; font-size: 30px; letter-spacing: -0.01em; text-shadow: 0 2px 0 rgba(0,0,0,.15); }
+  .leader .cta { font-size: 15px; background: #111; padding: 10px 18px; border-radius: 999px; text-shadow: none; }
+  ins.adsbygoogle { display: block; width: 300px; height: 250px; border-radius: 8px; text-decoration: none;
+    background: linear-gradient(160deg, #00c2ff, #6a00ff); color: #fff; padding: 22px; }
+  ins.adsbygoogle b { display: block; font-size: 30px; line-height: 1.05; margin: 18px 0 10px; }
+  ins.adsbygoogle span.btn { display: inline-block; margin-top: 14px; background: #ffe600; color: #111; font-weight: 800; padding: 9px 16px; border-radius: 6px; }
+  #taboola-below-article { margin-top: 10px; border-top: 1px solid #e6e6e9; padding-top: 16px; }
+  #taboola-below-article h4 { margin: 0 0 12px; font: 700 13px/1 -apple-system, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #6b6b73; }
+  .tb-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .tb-card .img { height: 92px; border-radius: 6px; margin-bottom: 8px; }
+  .tb-card b { font: 700 14px/1.3 -apple-system, sans-serif; display: block; }
+  .tb-card small { font: 11px -apple-system, sans-serif; color: #8a8a92; }
+  #onetrust-banner-sdk { position: fixed; left: 0; right: 0; bottom: 0; background: #1f2430; color: #fff; padding: 18px 28px;
+    display: flex; align-items: center; justify-content: space-between; gap: 24px; font: 14px/1.45 -apple-system, sans-serif; z-index: 10; }
+  #onetrust-banner-sdk .btns { display: flex; gap: 10px; flex: none; }
+  #onetrust-banner-sdk .btns span { padding: 9px 16px; border-radius: 6px; background: #3b82f6; font-weight: 700; }
+  #onetrust-banner-sdk .btns span + span { background: transparent; border: 1px solid rgba(255,255,255,.4); }
+  #aswift_1_host { position: fixed; right: 18px; bottom: 96px; width: 270px; height: 160px; border-radius: 10px; z-index: 9;
+    background: linear-gradient(135deg, #111827, #4b5563); color: #fff; display: grid; place-items: center; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  #aswift_1_host .play { width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.9); display: grid; place-items: center; }
+  #aswift_1_host .play::after { content: ''; border-left: 16px solid #111; border-top: 10px solid transparent; border-bottom: 10px solid transparent; margin-left: 4px; }
+</style>
+</head>
+<body>
+  <header class="masthead ui">
+    <div class="bar">
+      <div class="logo">Example<span>.</span>News</div>
+      <nav><span>World</span><span>Cities</span><span>Climate</span><span>Tech</span><span>Culture</span></nav>
+      <span class="sub">Subscribe</span>
+    </div>
+  </header>
+
+  <div id="div-gpt-ad-leaderboard" class="ad leader"><span class="chip">Ad</span>MEGA SALE — UP TO 70% OFF<span class="cta">Shop now ›</span></div>
+
+  <main>
+    <article>
+      <div class="kicker ui">Cities</div>
+      <h1>How cities are rethinking the morning commute</h1>
+      <p class="dek">From four-day office weeks to car-free school streets, local planners are quietly redrawing rush hour.</p>
+      <div class="byline ui">By Sam Okafor · 6 min read</div>
+      <div class="hero"></div>
+      <p>For decades, the morning commute was treated as a fixed cost of city life: a stretch of time you endured, priced into rents and lost to traffic. That assumption is starting to crack.</p>
+      <p>Across mid-sized cities, transport departments are piloting changes that would have seemed radical a few years ago. Some have staggered school start times to flatten the peak. Others have turned residential streets into pedestrian zones for an hour each morning.</p>
+      <div id="taboola-below-article" class="ad">
+        <h4>Around the web</h4>
+        <div class="tb-grid">
+          <div class="tb-card"><div class="img" style="background:linear-gradient(135deg,#f97316,#facc15)"></div><b>This one weird trick cuts your bills in half</b><small>Sponsored</small></div>
+          <div class="tb-card"><div class="img" style="background:linear-gradient(135deg,#22c55e,#0ea5e9)"></div><b>You won't believe what these stars look like now</b><small>Sponsored</small></div>
+          <div class="tb-card"><div class="img" style="background:linear-gradient(135deg,#a855f7,#ec4899)"></div><b>Doctors stunned by a 10-second morning habit</b><small>Sponsored</small></div>
+        </div>
+      </div>
+      <p>The early results are encouraging. Where schedules have spread out, buses run fuller across the morning instead of overflowing for forty minutes and idling the rest of the day.</p>
+    </article>
+
+    <aside class="ui">
+      <ins class="adsbygoogle ad" data-ad-client="ca-pub-0000000000000000"><span class="chip">Ad</span>
+        <small>LIMITED OFFER</small><b>Win the new phone everyone wants</b>Only 3 left. Claim yours today.<br /><span class="btn">CLAIM NOW</span>
+      </ins>
+      <div class="box newsletter-promo">
+        <strong>The Morning Briefing</strong>
+        <p>Five stories worth your time, in your inbox before breakfast.</p>
+        <span class="btn">Sign up free</span>
+      </div>
+      <div class="box">
+        <h3>Most read</h3>
+        <ol>
+          <li>The quiet return of the neighbourhood bakery</li>
+          <li>What a four-day week did to one town's traffic</li>
+          <li>Inside the race to cool city rooftops</li>
+        </ol>
+      </div>
+    </aside>
+  </main>
+
+  <div id="aswift_1_host" class="ad"><span class="chip">Ad</span><span class="play"></span></div>
+
+  <div id="onetrust-banner-sdk">
+    <span>We and our 847 partners use cookies to personalise ads, measure performance and develop new products. Click “Accept all” to continue.</span>
+    <div class="btns"><span>Accept all</span><span>Manage choices</span></div>
+  </div>
+
+  <script>
+    // Ad & tracker requests a typical news page makes. Nope blocks or neuters
+    // all of them before they leave the browser. Skipped with ?quiet (used
+    // when Nope is paused, so nothing is actually sent).
+    if (!location.search.includes('quiet')) {
+      const scripts = [
+        'https://securepubads.g.doubleclick.net/tag/js/gpt.js',
+        'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-0',
+        'https://www.googletagmanager.com/gtag/js?id=G-DEMO',
+        'https://www.google-analytics.com/analytics.js',
+        'https://c.amazon-adsystem.com/aax2/apstag.js',
+        'https://static.criteo.net/js/ld/publishertag.js',
+        'https://cdn.taboola.com/libtrc/demo/loader.js',
+        'https://widgets.outbrain.com/outbrain.js',
+        'https://acdn.adnxs.com/ast/ast.js',
+        'https://micro.rubiconproject.com/prebid/dynamic/1.js',
+        'https://ads.pubmatic.com/AdServer/js/pwt/1/pwt.js',
+        'https://cdn.doubleverify.com/dvtp_src.js',
+        'https://z.moatads.com/demo/moatad.js',
+        'https://static.hotjar.com/c/hotjar-1.js?sv=6',
+        'https://sb.scorecardresearch.com/beacon.js',
+        'https://connect.facebook.net/en_US/fbevents.js',
+        'https://bat.bing.com/bat.js',
+        'https://snap.licdn.com/li.lms-analytics/insight.min.js',
+        'https://analytics.tiktok.com/i18n/pixel/events.js',
+        'https://static.chartbeat.com/js/chartbeat.js',
+        'https://cdn.mxpnl.com/libs/mixpanel-2-latest.min.js',
+        'https://www.clarity.ms/tag/demo',
+        'https://cdn.segment.com/analytics.js/v1/demo/analytics.min.js',
+        'https://mc.yandex.ru/metrika/tag.js',
+        'https://cdn.onesignal.com/sdks/OneSignalSDK.js',
+        'https://s7.addthis.com/js/300/addthis_widget.js',
+        'https://platform-api.sharethis.com/js/sharethis.js',
+      ];
+      const pixels = [
+        'https://googleads.g.doubleclick.net/pagead/viewthroughconversion/1/?demo=1',
+        'https://ib.adnxs.com/getuid?demo',
+        'https://match.adsrvr.org/track/cmf/generic?demo',
+        'https://www.facebook.com/tr/?id=0&ev=PageView',
+        'https://ct.pinterest.com/v3/?event=init',
+        'https://px.ads.linkedin.com/collect/?pid=0',
+        'https://pixel.quantserve.com/pixel/demo.gif',
+        'https://dpm.demdex.net/id?demo',
+      ];
+      for (const src of scripts) {
+        const s = document.createElement('script');
+        s.async = true;
+        s.src = src;
+        document.head.appendChild(s);
+      }
+      for (const src of pixels) new Image(1, 1).src = src;
+    }
+  </script>
+</body>
+</html>

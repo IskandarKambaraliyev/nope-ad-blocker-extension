@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nope — icon drafts</title>
+<style>
+  :root {
+    --bg: #f4f3f8;
+    --card: #fff;
+    --text: #17142b;
+    --muted: #6c6887;
+    --line: rgba(23, 20, 43, 0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  header { max-width: 1180px; margin: 0 auto; padding: 36px 28px 8px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+  header p { margin: 6px 0 0; color: var(--muted); max-width: 720px; }
+  .grid {
+    max-width: 1180px; margin: 0 auto; padding: 20px 28px 48px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px;
+  }
+  .card {
+    position: relative; background: var(--card); border-radius: 18px; padding: 18px;
+    box-shadow: 0 1px 2px rgba(23,20,43,.04), 0 10px 28px -18px rgba(23,20,43,.25);
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .card.pick { box-shadow: 0 0 0 2px #5b3df5, 0 10px 28px -14px rgba(91,61,245,.45); }
+  .pick-tag {
+    position: absolute; top: 14px; right: 14px; font-size: 11px; font-weight: 700;
+    color: #fff; background: #5b3df5; padding: 3px 8px; border-radius: 999px; letter-spacing: .02em;
+  }
+  .title { display: flex; align-items: baseline; gap: 8px; }
+  .num { font: 700 12px/1 ui-monospace, Menlo, monospace; color: var(--muted); }
+  .name { font-weight: 700; font-size: 15px; }
+  .hero {
+    display: flex; align-items: center; gap: 18px; padding: 16px; border-radius: 14px;
+    background:
+      linear-gradient(45deg, #efeef5 25%, transparent 25%, transparent 75%, #efeef5 75%) 0 0 / 16px 16px,
+      linear-gradient(45deg, #efeef5 25%, #f8f8fb 25%, #f8f8fb 75%, #efeef5 75%) 8px 8px / 16px 16px;
+  }
+  .sizes { display: flex; align-items: flex-end; gap: 14px; }
+  .sizes figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .sizes figcaption { font: 600 10px/1 ui-monospace, Menlo, monospace; color: var(--muted); }
+  svg.icon { display: block; flex: none; }
+  .toolbars { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .toolbar {
+    display: flex; align-items: center; justify-content: flex-end; gap: 14px;
+    height: 36px; padding: 0 12px; border-radius: 10px;
+  }
+  .toolbar.light { background: #f1f3f4; border: 1px solid #e3e5e8; }
+  .toolbar.dark { background: #35363a; }
+  .ghost { width: 16px; height: 16px; border-radius: 50%; }
+  .light .ghost { background: #9aa0a6; opacity: .55; }
+  .dark .ghost { background: #9aa0a6; opacity: .4; }
+  .slot { position: relative; width: 16px; height: 16px; }
+  .badge {
+    position: absolute; right: -8px; bottom: -6px; min-width: 14px; height: 11px; padding: 0 3px;
+    border-radius: 3px; font: 700 8.5px/11px -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #fff; text-align: center;
+  }
+  .off { filter: grayscale(1) contrast(.85) brightness(1.08); opacity: .7; }
+  .note { margin: 0; color: var(--muted); font-size: 13px; }
+  .legend { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; margin-top: -8px; }
+</style>
+</head>
+<body>
+
+<!-- Icon sources: each <symbol> is a 128×128 master. -->
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+  <defs>
+    <linearGradient id="g-violet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b6cff" /><stop offset="1" stop-color="#4f46e5" />
+    </linearGradient>
+    <linearGradient id="g-coral" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff7a6b" /><stop offset="1" stop-color="#e5364a" />
+    </linearGradient>
+    <linearGradient id="g-amber" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffbf3d" /><stop offset="1" stop-color="#f0801a" />
+    </linearGradient>
+    <linearGradient id="g-ink" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2d2c35" /><stop offset="1" stop-color="#0c0c10" />
+    </linearGradient>
+    <linearGradient id="g-red" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff5a5f" /><stop offset="1" stop-color="#d1253a" />
+    </linearGradient>
+    <linearGradient id="g-sun" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe066" /><stop offset="1" stop-color="#f9a806" />
+    </linearGradient>
+    <linearGradient id="g-fuchsia" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b6cff" /><stop offset="1" stop-color="#d63df0" />
+    </linearGradient>
+    <clipPath id="clip-disc"><circle cx="64" cy="64" r="58" /></clipPath>
+  </defs>
+
+  <!-- 1 · Shield ✕ -->
+  <symbol id="i1" viewBox="0 0 128 128">
+    <path d="M64 7 16 25v35c0 30 20 52 48 61 28-9 48-31 48-61V25L64 7Z" fill="url(#g-violet)" />
+    <path d="m47 46 34 34m0-34L47 80" stroke="#fff" stroke-width="13" stroke-linecap="round" fill="none" />
+  </symbol>
+
+  <!-- 2 · No-entry ring -->
+  <symbol id="i2" viewBox="0 0 128 128">
+    <circle cx="64" cy="64" r="46" fill="#fff" />
+    <circle cx="64" cy="64" r="50" fill="none" stroke="url(#g-coral)" stroke-width="16" />
+    <path d="M28.6 28.6 99.4 99.4" stroke="url(#g-coral)" stroke-width="16" />
+  </symbol>
+
+  <!-- 3 · N-slash monogram -->
+  <symbol id="i3" viewBox="0 0 128 128">
+    <circle cx="64" cy="64" r="58" fill="url(#g-violet)" />
+    <g clip-path="url(#clip-disc)">
+      <path d="M18.8 10.6 109.2 117.4" stroke="#fff" stroke-width="14" />
+    </g>
+    <path d="M42 38v52M86 38v52" stroke="#fff" stroke-width="14" stroke-linecap="round" />
+  </symbol>
+
+  <!-- 4 · Stop hand -->
+  <symbol id="i4" viewBox="0 0 128 128">
+    <circle cx="64" cy="64" r="58" fill="url(#g-amber)" />
+    <g stroke="#fff" stroke-width="13" stroke-linecap="round" fill="none">
+      <path d="M53 36v30M66 29v36M79 32v34M91 42v28M47 84 35 67" />
+    </g>
+    <rect x="46" y="58" width="51" height="44" rx="19" fill="#fff" />
+  </symbol>
+
+  <!-- 5 · Mono ✕ -->
+  <symbol id="i5" viewBox="0 0 128 128">
+    <rect x="9" y="9" width="110" height="110" rx="32" fill="url(#g-ink)" />
+    <rect x="10" y="10" width="108" height="108" rx="31" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="2" />
+    <path d="m45 45 38 38m0-38L45 83" stroke="#fff" stroke-width="16" stroke-linecap="round" fill="none" />
+  </symbol>
+
+  <!-- 6 · Octagon bar -->
+  <symbol id="i6" viewBox="0 0 128 128">
+    <path d="M86.2 10.4 117.6 42.2V85.8L86.2 117.6H41.8L10.4 85.8V42.2L41.8 10.4Z"
+          fill="url(#g-red)" stroke="url(#g-red)" stroke-width="8" stroke-linejoin="round" />
+    <rect x="30" y="54" width="68" height="20" rx="10" fill="#fff" />
+  </symbol>
+
+  <!-- 7 · Unimpressed face -_- -->
+  <symbol id="i7" viewBox="0 0 128 128">
+    <circle cx="64" cy="64" r="58" fill="url(#g-sun)" />
+    <rect x="31" y="49" width="26" height="10" rx="5" fill="#2b2112" />
+    <rect x="71" y="49" width="26" height="10" rx="5" fill="#2b2112" />
+    <path d="M50 88h28" stroke="#2b2112" stroke-width="9" stroke-linecap="round" />
+  </symbol>
+
+  <!-- 8 · Speech bubble ✕ -->
+  <symbol id="i8" viewBox="0 0 128 128">
+    <path d="M40 16h48c16 0 26 10 26 26v26c0 16-10 26-26 26H60l-26 20 4-20c-15-2-24-12-24-26V42c0-16 10-26 26-26Z" fill="url(#g-fuchsia)" />
+    <path d="m51 42 26 26m0-26L51 68" stroke="#fff" stroke-width="12" stroke-linecap="round" fill="none" />
+  </symbol>
+
+  <!-- 9 · Crossed-out AD -->
+  <symbol id="i9" viewBox="0 0 128 128">
+    <rect x="12" y="30" width="104" height="68" rx="18" fill="#fff" stroke="#1f2433" stroke-width="8" />
+    <g stroke="#1f2433" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M29 83 43 47l14 36M34 71h18" />
+      <path d="M70 47v36h9c14 0 21-8 21-18s-7-18-21-18h-9Z" />
+    </g>
+    <path d="M18 108 110 20" stroke="#fff" stroke-width="22" stroke-linecap="round" />
+    <path d="M18 108 110 20" stroke="#ef4444" stroke-width="11" stroke-linecap="round" />
+  </symbol>
+
+  <!-- 10 · "n." monogram -->
+  <symbol id="i10" viewBox="0 0 128 128">
+    <rect x="9" y="9" width="110" height="110" rx="32" fill="url(#g-violet)" />
+    <path d="M36 44v50M36 62c0-13 9-21 21-21s21 8 21 21v32" stroke="#fff" stroke-width="15" stroke-linecap="round" fill="none" />
+    <circle cx="98" cy="87" r="10" fill="#ff7a6b" />
+  </symbol>
+</svg>
+
+<header>
+  <h1>Nope — 10 icon drafts</h1>
+  <p>Each concept at Web Store size (128), extension-page sizes (48, 32) and real toolbar size (16), in Chrome’s light and dark toolbars. The second toolbar icon is the grey “paused / off” state. The outlined cards are my picks.</p>
+</header>
+
+<main class="grid" id="grid"></main>
+
+<script>
+  const ICONS = [
+    { id: 'i1', name: 'Shield ✕', accent: '#5b3df5',
+      note: 'Today’s shield with a ✕ instead of a ✓. A safe evolution, but the shield is what every ad blocker already uses.' },
+    { id: 'i2', name: 'No-entry ring', accent: '#e5364a', pick: true,
+      note: 'The universal “no” sign. Understood instantly and very crisp at 16 px; coral keeps it friendly rather than alarming.' },
+    { id: 'i3', name: 'N-slash monogram', accent: '#5b3df5', pick: true,
+      note: 'The N’s diagonal runs on to become the strike of a “no” sign: the name and the meaning in one mark.' },
+    { id: 'i4', name: 'Stop hand', accent: '#f0801a',
+      note: '“Talk to the hand”: the body language of nope. Warm amber pops in a toolbar; finger detail softens at 16 px.' },
+    { id: 'i5', name: 'Mono ✕', accent: '#2d2c35',
+      note: 'Quiet, premium, colourless. Sits naturally next to Chrome’s own icons and lets the badge do the talking.' },
+    { id: 'i6', name: 'Stop octagon', accent: '#d1253a',
+      note: 'Stop-sign shape with a do-not-enter bar. Bold at every size, but the most “warning” in tone.' },
+    { id: 'i7', name: 'Unimpressed face  -_-', accent: '#e08a00', pick: true,
+      note: 'The unimpressed face is literally “nope”. A mascot with personality, memorable in the store and in screenshots.' },
+    { id: 'i8', name: 'Speech bubble ✕', accent: '#a64cf0',
+      note: 'Nope as a reply: a bubble saying no. Friendly, and the violet-to-fuchsia gradient feels current.' },
+    { id: 'i9', name: 'Crossed-out AD', accent: '#ef4444',
+      note: 'Says “ad blocker” with no explanation needed. Best for store discovery, but the letters get tight at 16 px.' },
+    { id: 'i10', name: '“n.” monogram', accent: '#5b3df5',
+      note: 'A lowercase n with a full stop, as in “nope, full stop.” Clean and brandable; the least literal of the set.' },
+  ];
+
+  const icon = (id, size, extra = '') =>
+    `<svg class="icon ${extra}" width="${size}" height="${size}" viewBox="0 0 128 128"><use href="#${id}"/></svg>`;
+
+  const toolbar = (theme, i) => `
+    <div class="toolbar ${theme}">
+      <span class="ghost"></span><span class="ghost"></span>
+      <span class="slot">${icon(i.id, 16)}<span class="badge" style="background:${i.accent}">12</span></span>
+      <span class="slot">${icon(i.id, 16, 'off')}</span>
+    </div>`;
+
+  document.getElementById('grid').innerHTML = ICONS.map((i, n) => `
+    <article class="card ${i.pick ? 'pick' : ''}">
+      ${i.pick ? '<span class="pick-tag">PICK</span>' : ''}
+      <div class="title"><span class="num">${String(n + 1).padStart(2, '0')}</span><span class="name">${i.name}</span></div>
+      <div class="hero">
+        ${icon(i.id, 128)}
+        <div class="sizes">
+          <figure>${icon(i.id, 48)}<figcaption>48</figcaption></figure>
+          <figure>${icon(i.id, 32)}<figcaption>32</figcaption></figure>
+          <figure>${icon(i.id, 16)}<figcaption>16</figcaption></figure>
+        </div>
+      </div>
+      <div class="toolbars">${toolbar('light', i)}${toolbar('dark', i)}</div>
+      <div class="legend"><span>Light toolbar · active, paused</span><span>Dark toolbar</span></div>
+      <p class="note">${i.note}</p>
+    </article>`).join('');
+</script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Nope settings</title>
+    <link rel="icon" href="../icons/icon-32.png" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="wrap masthead-inner">
+        <div class="brand">
+          <svg class="mark" viewBox="0 0 128 128" width="42" height="42" aria-hidden="true">
+            <defs>
+              <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#2d2c35" />
+                <stop offset="1" stop-color="#0c0c10" />
+              </linearGradient>
+            </defs>
+            <rect class="sq" x="9" y="9" width="110" height="110" rx="32" fill="url(#ink)" />
+            <path class="x" d="m45 45 38 38m0-38L45 83" stroke="#fff" stroke-width="16" stroke-linecap="round" fill="none" />
+          </svg>
+          <div>
+            <h1>Nope</h1>
+            <p class="muted" id="version">Ads? Nope.</p>
+          </div>
+        </div>
+        <label class="master">
+          <span class="master-text">
+            <strong id="masterTitle">Protection is on</strong>
+            <span class="muted" id="masterSub">Blocking in every tab</span>
+          </span>
+          <input type="checkbox" id="master" role="switch" aria-label="Protection everywhere" />
+          <span class="switch big"><span></span></span>
+        </label>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="panel" aria-labelledby="statsTitle">
+        <div class="panel-head">
+          <div>
+            <h2 id="statsTitle">Statistics</h2>
+            <p class="muted" id="statsSince">Since install</p>
+          </div>
+          <button class="btn ghost" id="resetStats" type="button">Reset</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat hero-stat">
+            <span class="stat-num" id="statTotal">0</span>
+            <span class="stat-label">requests blocked</span>
+          </div>
+          <div class="stat"><span class="stat-num" id="statAds">0</span><span class="stat-label">Ads</span></div>
+          <div class="stat"><span class="stat-num" id="statTrackers">0</span><span class="stat-label">Trackers</span></div>
+          <div class="stat"><span class="stat-num" id="statAnnoyances">0</span><span class="stat-label">Annoyances</span></div>
+        </div>
+        <h3 class="sub-head">Most blocked</h3>
+        <ol class="top-list" id="topList"></ol>
+        <p class="empty" id="topEmpty">Nothing blocked yet. Browse a few sites and check back.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="listsTitle">
+        <div class="panel-head">
+          <div>
+            <h2 id="listsTitle">Filter lists</h2>
+            <p class="muted">Network blocking runs inside Chrome, so it costs almost nothing.</p>
+          </div>
+        </div>
+        <div class="rows" id="lists"></div>
+        <h3 class="sub-head">Page cleanup</h3>
+        <div class="rows" id="cosmetic"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="allowTitle">
+        <div class="panel-head">
+          <div>
+            <h2 id="allowTitle">Allowed sites</h2>
+            <p class="muted">Nope won’t block anything on these sites or their subdomains.</p>
+          </div>
+        </div>
+        <form class="add" id="allowForm" autocomplete="off">
+          <input type="text" id="allowInput" placeholder="example.com" spellcheck="false" aria-label="Domain to allow" />
+          <button class="btn primary" type="submit">Allow site</button>
+        </form>
+        <p class="error" id="allowError" hidden></p>
+        <ul class="chips" id="allowList"></ul>
+        <p class="empty" id="allowEmpty">No allowed sites. Use the popup on any site to allow it in one click.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="hiddenTitle">
+        <div class="panel-head">
+          <div>
+            <h2 id="hiddenTitle">Hidden elements</h2>
+            <p class="muted">Elements you removed with “Hide an element”. Add your own with any CSS selector.</p>
+          </div>
+        </div>
+        <form class="add" id="ruleForm" autocomplete="off">
+          <input type="text" id="ruleHost" class="host" placeholder="example.com" spellcheck="false" aria-label="Site" />
+          <input type="text" id="ruleSelector" class="mono" placeholder=".promo-banner, #newsletter-popup" spellcheck="false" aria-label="CSS selector" />
+          <button class="btn primary" type="submit">Add</button>
+        </form>
+        <p class="error" id="ruleError" hidden></p>
+        <div id="ruleList"></div>
+        <p class="empty" id="ruleEmpty">Nothing hidden yet. Right-click anything on a page and choose “Hide this element…”.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="moreTitle">
+        <div class="panel-head">
+          <div>
+            <h2 id="moreTitle">Shortcuts &amp; backup</h2>
+          </div>
+        </div>
+        <div class="rows">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-title">Pause the current tab</span>
+              <span class="row-sub" id="shortcutSub">Keyboard shortcut</span>
+            </div>
+            <button class="btn ghost" id="editShortcut" type="button">Change</button>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-title">Back up settings</span>
+              <span class="row-sub">Allowed sites, hidden elements and list choices as a JSON file</span>
+            </div>
+            <div class="btn-group">
+              <button class="btn ghost" id="exportBtn" type="button">Export</button>
+              <label class="btn ghost" for="importFile">Import</label>
+              <input type="file" id="importFile" accept="application/json,.json" hidden />
+            </div>
+          </div>
+        </div>
+        <p class="note" id="importNote" hidden></p>
+      </section>
+
+      <footer class="foot muted">
+        Nope blocks requests with Chrome’s built-in declarativeNetRequest engine. Nothing you browse leaves your device.
+      </footer>
+    </main>
+
+    <template id="switchRow">
+      <label class="row">
+        <span class="row-text">
+          <span class="row-title"></span>
+          <span class="row-sub"></span>
+        </span>
+        <span class="badge"></span>
+        <input type="checkbox" role="switch" />
+        <span class="switch"><span></span></span>
+      </label>
+    </template>
+
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

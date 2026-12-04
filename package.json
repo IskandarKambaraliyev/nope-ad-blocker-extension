@@ -1,0 +1,15 @@
+{
+  "name": "nope-adblocker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nope — a Manifest V3 ad & tracker blocker for Chrome",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-rules.mjs && node scripts/build-icons.mjs",
+    "package": "npm run build && rm -rf dist && mkdir -p dist && zip -rq dist/nope.zip manifest.json background.js lib content popup options rules stubs icons -x '*.DS_Store'",
+    "store-assets": "node scripts/build-store-assets.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,101 @@
+! Nope filter list — Trackers & analytics
+! @default third-party
+
+! — Google ------------------------------------------------------------------
+||google-analytics.com^$3p,domain=~analytics.google.com|~tagmanager.google.com|~marketingplatform.google.com
+||googletagmanager.com^$3p,domain=~analytics.google.com|~tagmanager.google.com|~marketingplatform.google.com
+! Stubs keep `hitCallback` / `eventCallback` working, so tracked links and forms don't hang.
+||google-analytics.com/analytics.js$script,3p,redirect=analytics.js,domain=~analytics.google.com|~tagmanager.google.com
+||googletagmanager.com/gtm.js$script,3p,redirect=gtm.js,domain=~analytics.google.com|~tagmanager.google.com
+||googletagmanager.com/gtag/js$script,3p,redirect=gtm.js,domain=~analytics.google.com|~tagmanager.google.com
+
+! — Session recording & heatmaps ---------------------------------------------
+||hotjar.com^
+||hotjar.io^
+||mouseflow.com^
+||fullstory.com^
+||crazyegg.com^
+||clarity.ms^
+||luckyorange.com^
+||luckyorange.net^
+||inspectlet.com^
+||smartlook.com^
+||quantummetric.com^
+||contentsquare.net^
+||clicktale.net^
+||sessioncam.com^
+||decibelinsight.net^
+
+! — Product analytics --------------------------------------------------------
+||mixpanel.com^
+||mxpnl.com^
+||heapanalytics.com^
+||api.amplitude.com^
+||api2.amplitude.com^
+||cdn.amplitude.com^
+||cdn.segment.com^
+||api.segment.io^
+||nr-data.net^
+||js-agent.newrelic.com^
+||browser-intake-datadoghq.com^
+||browser-intake-datadoghq.eu^
+||pixel.wp.com^
+||getclicky.com^
+||statcounter.com^
+||histats.com^
+
+! — Audience measurement & data brokers ---------------------------------------
+||scorecardresearch.com^
+||quantserve.com^
+||quantcount.com^
+||chartbeat.com^
+||chartbeat.net^
+||imrworldwide.com^
+||omtrdc.net^
+||demdex.net^
+||2o7.net^
+||everesttech.net^
+||krxd.net^
+||bluekai.com^
+||exelator.com^
+||rlcdn.com^
+||agkn.com^
+||crwdcntrl.net^
+||tapad.com^
+||adsymptotic.com^
+||analytics.yahoo.com^
+
+! — Marketing automation ------------------------------------------------------
+||hs-analytics.net^
+||track.hubspot.com^
+||munchkin.marketo.net^
+
+! — Social & ad-platform pixels -----------------------------------------------
+||connect.facebook.net/*/fbevents.js
+||connect.facebook.net/signals/
+||facebook.com/tr/$image,ping,xmlhttprequest,script,other
+||facebook.com/tr?$image,ping,xmlhttprequest,script,other
+||bat.bing.com^
+||snap.licdn.com^
+||px.ads.linkedin.com^
+||ads-twitter.com^
+||analytics.twitter.com^
+||t.co/i/adsct$image,script,xmlhttprequest,ping
+||analytics.tiktok.com^
+||ct.pinterest.com^
+||s.pinimg.com/ct/$script
+||tr.snapchat.com^
+||sc-static.net/scevent.min.js
+||redditstatic.com/ads/$script
+||alb.reddit.com^
+||q.quora.com^
+
+! — Russian-language & CIS counters --------------------------------------------
+||mc.yandex.ru^
+||mc.yandex.com^
+||mc.webvisor.org^
+||mc.webvisor.com^
+||top-fwz1.mail.ru^
+||counter.yadro.ru^
+||tns-counter.ru^
+||counter.rambler.ru^

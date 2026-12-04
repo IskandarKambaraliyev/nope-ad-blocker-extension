@@ -1,0 +1,470 @@
+// Nope service worker.
+//
+// Blocking is done by Chrome itself through declarativeNetRequest (static
+// rulesets in rules/*.json), so ads are blocked in every tab even while this
+// worker is asleep. The worker only reacts to user actions:
+//   • Global switch  → enable/disable the static rulesets.
+//   • Pause one tab  → a session "allow" rule scoped to that tabId.
+//   • Allow a site   → a dynamic "allowAllRequests" rule for that domain.
+// Content scripts read the same state from chrome.storage to switch cosmetic
+// filtering on and off live.
+
+import {
+  RULESETS,
+  withDefaults,
+  normalizeHost,
+  isValidHost,
+  hostFromUrl,
+  hostMatches,
+  isSupportedUrl,
+} from './lib/shared.js';
+
+const RULESET_IDS = RULESETS.map((r) => r.id);
+const ALLOWLIST_RULE_ID = 1;
+const USER_ALLOW_PRIORITY = 100; // beats list rules (block = 1, redirect = 2, exceptions = 3)
+
+const ICON_ON = { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' };
+const ICON_OFF = { 16: 'icons/off-16.png', 32: 'icons/off-32.png' };
+const TITLES = {
+  on: 'Nope — blocking ads on this page',
+  paused: 'Nope — paused on this tab',
+  allowed: 'Nope — ads allowed on this site',
+  off: 'Nope — protection is off',
+  na: 'Nope',
+};
+
+const STATS_ALARM = 'nope-stats';
+// Chrome allows 20 getMatchedRules calls per 10 minutes. The 2-minute alarm
+// needs 5 of them; UI-triggered refreshes may use the rest but stop early so
+// they can never starve the alarm (matches are only kept for ~5 minutes).
+const QUOTA_ALARM = 18;
+const QUOTA_UI = 12;
+const MENU_HIDE_ELEMENT = 'nope-hide-element';
+
+// ---------------------------------------------------------------------------
+// State helpers
+// ---------------------------------------------------------------------------
+
+let settingsCache = null;
+
+function getSettings() {
+  settingsCache ??= chrome.storage.local
+    .get(['enabled', 'lists', 'cosmetic', 'allowlist', 'customRules'])
+    .then(withDefaults);
+  return settingsCache;
+}
+
+async function saveSettings(patch) {
+  await chrome.storage.local.set(patch);
+  settingsCache = null;
+}
+
+chrome.storage.onChanged.addListener((_changes, area) => {
+  if (area === 'local') settingsCache = null;
+});
+
+async function getPausedTabs() {
+  const { pausedTabs } = await chrome.storage.session.get('pausedTabs');
+  return Array.isArray(pausedTabs) ? pausedTabs : [];
+}
+
+// Serialize every mutation so concurrent clicks can't interleave read/modify/write.
+let queue = Promise.resolve();
+function serial(fn) {
+  const run = queue.then(fn, fn);
+  queue = run.catch(() => {});
+  return run;
+}
+
+// ---------------------------------------------------------------------------
+// declarativeNetRequest sync
+// ---------------------------------------------------------------------------
+
+async function syncRulesets() {
+  const s = await getSettings();
+  const enableRulesetIds = RULESET_IDS.filter((id) => s.enabled && s.lists[id]);
+  const disableRulesetIds = RULESET_IDS.filter((id) => !enableRulesetIds.includes(id));
+  await chrome.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds, disableRulesetIds });
+}
+
+async function syncAllowlist() {
+  const { allowlist } = await getSettings();
+  await chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: [ALLOWLIST_RULE_ID],
+    addRules: allowlist.length
+      ? [
+          {
+            id: ALLOWLIST_RULE_ID,
+            priority: USER_ALLOW_PRIORITY,
+            action: { type: 'allowAllRequests' },
+            condition: { requestDomains: allowlist, resourceTypes: ['main_frame', 'sub_frame'] },
+          },
+        ]
+      : [],
+  });
+}
+
+function pauseRule(tabId) {
+  // Session rules may target tabs. With no resourceTypes the rule matches every
+  // sub-resource in the tab, so it takes effect immediately and survives navigation.
+  return { id: tabId, priority: USER_ALLOW_PRIORITY, action: { type: 'allow' }, condition: { tabIds: [tabId] } };
+}
+
+/** Make session rules match storage.session (both are wiped on browser restart). */
+async function syncPausedTabs() {
+  const paused = await getPausedTabs();
+  const liveTabs = new Set((await chrome.tabs.query({})).map((t) => t.id));
+  const keep = paused.filter((id) => liveTabs.has(id));
+  const existing = await chrome.declarativeNetRequest.getSessionRules();
+  await chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: existing.map((r) => r.id),
+    addRules: keep.map(pauseRule),
+  });
+  if (keep.length !== paused.length) await chrome.storage.session.set({ pausedTabs: keep });
+}
+
+// ---------------------------------------------------------------------------
+// Toolbar icon
+// ---------------------------------------------------------------------------
+
+async function tabState(tabId, url) {
+  const s = await getSettings();
+  if (!isSupportedUrl(url)) return s.enabled ? 'na' : 'off';
+  if (!s.enabled) return 'off';
+  if (hostMatches(hostFromUrl(url), s.allowlist)) return 'allowed';
+  if ((await getPausedTabs()).includes(tabId)) return 'paused';
+  return 'on';
+}
+
+async function refreshAction(tabId, url) {
+  const state = await tabState(tabId, url);
+  const dim = state === 'off' || state === 'paused' || state === 'allowed';
+  try {
+    await Promise.all([
+      chrome.action.setIcon({ tabId, path: dim ? ICON_OFF : ICON_ON }),
+      chrome.action.setTitle({ tabId, title: TITLES[state] }),
+    ]);
+  } catch {
+    // Tab closed while we were working — nothing to do.
+  }
+}
+
+async function refreshAllActions() {
+  const s = await getSettings();
+  await Promise.all([
+    chrome.action.setIcon({ path: s.enabled ? ICON_ON : ICON_OFF }),
+    chrome.action.setTitle({ title: s.enabled ? TITLES.na : TITLES.off }),
+    chrome.declarativeNetRequest.setExtensionActionOptions({ displayActionCountAsBadgeText: s.enabled }),
+  ]);
+  const tabs = await chrome.tabs.query({});
+  await Promise.all(tabs.map((t) => refreshAction(t.id, t.url)));
+}
+
+// Chrome clears per-tab icon/title on every navigation, so re-apply them.
+chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
+  if (info.status || info.url) refreshAction(tabId, tab.url);
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  serial(async () => {
+    const paused = await getPausedTabs();
+    if (!paused.includes(tabId)) return;
+    await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tabId] });
+    await chrome.storage.session.set({ pausedTabs: paused.filter((id) => id !== tabId) });
+  });
+});
+
+// Prerendered pages swap in under a new tab id — carry the pause across.
+chrome.tabs.onReplaced.addListener((addedTabId, removedTabId) => {
+  serial(async () => {
+    const paused = await getPausedTabs();
+    if (!paused.includes(removedTabId)) return;
+    await chrome.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [removedTabId, addedTabId],
+      addRules: [pauseRule(addedTabId)],
+    });
+    await chrome.storage.session.set({
+      pausedTabs: [...paused.filter((id) => id !== removedTabId), addedTabId],
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+
+const actions = {
+  async setEnabled({ enabled }) {
+    await saveSettings({ enabled: Boolean(enabled) });
+    await syncRulesets();
+    await refreshAllActions();
+  },
+
+  async setTabPaused({ tabId, paused }) {
+    if (!Number.isInteger(tabId) || tabId < 0) throw new Error('Invalid tab');
+    const list = await getPausedTabs();
+    const next = paused ? [...new Set([...list, tabId])] : list.filter((id) => id !== tabId);
+    await chrome.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [tabId],
+      addRules: paused ? [pauseRule(tabId)] : [],
+    });
+    await chrome.storage.session.set({ pausedTabs: next });
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    if (tab) await refreshAction(tabId, tab.url);
+  },
+
+  async setSiteAllowed({ host, allowed }) {
+    host = normalizeHost(host);
+    if (!isValidHost(host)) throw new Error('Enter a valid domain, like example.com');
+    const { allowlist } = await getSettings();
+    const next = allowed
+      ? [...new Set([...allowlist, host])].sort()
+      : // Turning a site back on also removes any parent-domain entry that covers it.
+        allowlist.filter((d) => !(host === d || host.endsWith('.' + d)));
+    await saveSettings({ allowlist: next });
+    await syncAllowlist();
+    await refreshAllActions();
+  },
+
+  async setList({ id, enabled }) {
+    if (!RULESET_IDS.includes(id)) throw new Error('Unknown list');
+    const { lists } = await getSettings();
+    await saveSettings({ lists: { ...lists, [id]: Boolean(enabled) } });
+    await syncRulesets();
+  },
+
+  async setCosmetic({ id, enabled }) {
+    const { cosmetic } = await getSettings();
+    if (!(id in cosmetic)) throw new Error('Unknown option');
+    await saveSettings({ cosmetic: { ...cosmetic, [id]: Boolean(enabled) } });
+  },
+
+  async addCustomRule({ host, selector }) {
+    host = normalizeHost(host);
+    selector = String(selector || '').trim();
+    if (!isValidHost(host)) throw new Error('Enter a valid domain, like example.com');
+    if (!selector || selector.length > 500 || /[{}]/.test(selector)) throw new Error('Invalid CSS selector');
+    const { customRules } = await getSettings();
+    const list = customRules[host] || [];
+    if (!list.includes(selector)) {
+      await saveSettings({ customRules: { ...customRules, [host]: [...list, selector] } });
+    }
+  },
+
+  async removeCustomRule({ host, selector }) {
+    const { customRules } = await getSettings();
+    const list = (customRules[host] || []).filter((s) => s !== selector);
+    const next = { ...customRules };
+    if (list.length) next[host] = list;
+    else delete next[host];
+    await saveSettings({ customRules: next });
+  },
+
+  async clearCustomRules({ host }) {
+    const { customRules } = await getSettings();
+    const next = { ...customRules };
+    delete next[host];
+    await saveSettings({ customRules: next });
+  },
+
+  async getPopupState({ tabId, url }) {
+    const s = await getSettings();
+    const host = hostFromUrl(url);
+    const supported = isSupportedUrl(url);
+    const allowedBy = host ? s.allowlist.find((d) => host === d || host.endsWith('.' + d)) || null : null;
+    const paused = (await getPausedTabs()).includes(tabId);
+
+    // With declarativeNetRequestFeedback, the badge text is the real per-page count.
+    let pageCount = 0;
+    if (supported && s.enabled && Number.isInteger(tabId)) {
+      const text = await chrome.action.getBadgeText({ tabId }).catch(() => '');
+      pageCount = parseInt(text, 10) || 0;
+    }
+    pollStats(); // fire-and-forget, throttled
+    const { stats } = await chrome.storage.local.get('stats');
+    return {
+      enabled: s.enabled,
+      supported,
+      host,
+      paused,
+      allowed: Boolean(allowedBy),
+      allowedBy,
+      pageCount,
+      hiddenCount: host ? (s.customRules[host] || []).length : 0,
+      stats: stats || emptyStats(),
+    };
+  },
+
+  async getSettings() {
+    return getSettings();
+  },
+
+  async getStats() {
+    await pollStats();
+    const { stats } = await chrome.storage.local.get('stats');
+    return stats || emptyStats();
+  },
+
+  async resetStats() {
+    const { stats } = await chrome.storage.local.get('stats');
+    await chrome.storage.local.set({ stats: { ...emptyStats(), lastTs: stats?.lastTs || Date.now() } });
+  },
+
+  async importSettings({ data }) {
+    if (!data || typeof data !== 'object') throw new Error('That file isn’t a Nope settings backup');
+    const s = withDefaults(data);
+    s.allowlist = s.allowlist.map(normalizeHost).filter(isValidHost);
+    for (const [host, sels] of Object.entries(s.customRules)) {
+      if (!isValidHost(host) || !Array.isArray(sels)) delete s.customRules[host];
+      else s.customRules[host] = sels.filter((x) => typeof x === 'string' && x && !/[{}]/.test(x));
+    }
+    await saveSettings(s);
+    await syncRulesets();
+    await syncAllowlist();
+    await refreshAllActions();
+  },
+
+  async startPicker({ tabId, frameId }) {
+    await chrome.scripting.executeScript({
+      target: frameId ? { tabId, frameIds: [frameId] } : { tabId },
+      files: ['content/picker.js'],
+    });
+  },
+};
+
+// Messages content scripts are allowed to send. Everything else must come from
+// one of our own extension pages.
+const contentActions = {
+  whoami(_msg, sender) {
+    return sender.tab?.id ?? -1;
+  },
+  async addCustomRule(msg, sender) {
+    return actions.addCustomRule({ host: hostFromUrl(sender.url), selector: msg.selector });
+  },
+};
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  const fromExtension = sender.id === chrome.runtime.id && sender.url?.startsWith(chrome.runtime.getURL(''));
+  const handler = fromExtension ? actions[msg?.type] || contentActions[msg?.type] : contentActions[msg?.type];
+  if (!handler) return false;
+  const needsQueue = handler !== actions.getPopupState && handler !== contentActions.whoami;
+  const run = () => handler(msg, sender);
+  (needsQueue ? serial(run) : Promise.resolve().then(run)).then(
+    (data) => sendResponse({ ok: true, data }),
+    (err) => sendResponse({ ok: false, error: String(err?.message || err) }),
+  );
+  return true;
+});
+
+// ---------------------------------------------------------------------------
+// Statistics (lifetime counters from getMatchedRules)
+// ---------------------------------------------------------------------------
+
+function emptyStats() {
+  return { total: 0, byList: {}, byDomain: {}, since: Date.now(), lastTs: 0 };
+}
+
+let labelsPromise = null;
+function getLabels() {
+  labelsPromise ??= fetch(chrome.runtime.getURL('rules/labels.json')).then((r) => r.json());
+  return labelsPromise;
+}
+
+let pollPromise = null;
+let lastPollAt = 0;
+
+function pollStats({ fromAlarm = false } = {}) {
+  if (pollPromise) return pollPromise;
+  if (!fromAlarm && Date.now() - lastPollAt < 10_000) return Promise.resolve();
+  pollPromise = doPollStats(fromAlarm ? QUOTA_ALARM : QUOTA_UI).finally(() => {
+    pollPromise = null;
+  });
+  return pollPromise;
+}
+
+async function doPollStats(quota) {
+  const now = Date.now();
+  lastPollAt = now;
+  const { gmrCalls = [] } = await chrome.storage.session.get('gmrCalls');
+  const recent = gmrCalls.filter((t) => now - t < 10 * 60_000);
+  if (recent.length >= quota) return;
+  await chrome.storage.session.set({ gmrCalls: [...recent, now] });
+
+  const stored = (await chrome.storage.local.get('stats')).stats || emptyStats();
+  let result;
+  try {
+    result = await chrome.declarativeNetRequest.getMatchedRules({ minTimeStamp: stored.lastTs || 0 });
+  } catch {
+    return; // quota or transient error — try again next tick
+  }
+  const labels = await getLabels().catch(() => ({}));
+  const stats = { ...emptyStats(), ...stored, byList: { ...stored.byList }, byDomain: { ...stored.byDomain } };
+  let maxTs = stored.lastTs || 0;
+  for (const m of result.rulesMatchedInfo) {
+    if (m.timeStamp <= (stored.lastTs || 0)) continue;
+    maxTs = Math.max(maxTs, m.timeStamp);
+    const { ruleId, rulesetId } = m.rule;
+    if (!RULESET_IDS.includes(rulesetId)) continue; // our own allow rules
+    stats.total += 1;
+    stats.byList[rulesetId] = (stats.byList[rulesetId] || 0) + 1;
+    const label = labels[rulesetId]?.[ruleId];
+    if (label) stats.byDomain[label] = (stats.byDomain[label] || 0) + 1;
+  }
+  stats.lastTs = maxTs;
+  await chrome.storage.local.set({ stats });
+}
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === STATS_ALARM) pollStats({ fromAlarm: true });
+});
+
+// ---------------------------------------------------------------------------
+// Context menu & keyboard shortcut
+// ---------------------------------------------------------------------------
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId !== MENU_HIDE_ELEMENT || !tab?.id) return;
+  actions.startPicker({ tabId: tab.id, frameId: info.frameId }).catch(() => {});
+});
+
+chrome.commands.onCommand.addListener(async (command, tab) => {
+  if (command !== 'toggle-tab') return;
+  tab ??= (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+  if (!tab?.id || !isSupportedUrl(tab.url)) return;
+  const paused = (await getPausedTabs()).includes(tab.id);
+  await serial(() => actions.setTabPaused({ tabId: tab.id, paused: !paused }));
+  chrome.tabs.reload(tab.id);
+});
+
+// ---------------------------------------------------------------------------
+// Lifecycle
+// ---------------------------------------------------------------------------
+
+async function init() {
+  // Content scripts read pausedTabs from session storage.
+  await chrome.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' });
+  await Promise.all([syncRulesets(), syncAllowlist(), syncPausedTabs()]);
+  await chrome.action.setBadgeBackgroundColor({ color: '#18181b' });
+  await chrome.action.setBadgeTextColor?.({ color: '#ffffff' });
+  await refreshAllActions();
+  const alarm = await chrome.alarms.get(STATS_ALARM);
+  if (alarm?.periodInMinutes !== 2) await chrome.alarms.create(STATS_ALARM, { periodInMinutes: 2 });
+}
+
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  if (reason === 'install') {
+    await chrome.storage.local.set({ ...withDefaults({}), stats: { ...emptyStats(), lastTs: Date.now() } });
+    settingsCache = null;
+  }
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: MENU_HIDE_ELEMENT,
+      title: 'Hide this element…',
+      contexts: ['all'],
+      documentUrlPatterns: ['http://*/*', 'https://*/*'],
+    });
+  });
+  await init();
+});
+
+chrome.runtime.onStartup.addListener(init);

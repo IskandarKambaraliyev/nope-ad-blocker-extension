@@ -1,0 +1,7 @@
+# Build output: `npm run package` recreates dist/nope.zip.
+dist/
+node_modules/
+# Created by Chrome when the folder is loaded unpacked.
+_metadata/
+.DS_Store
+*.log

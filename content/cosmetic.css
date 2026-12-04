@@ -1,0 +1,102 @@
+/*
+ * Nope cosmetic filters.
+ *
+ * Chrome injects this before the page renders, so there is no flash of ads.
+ * Every block is gated on attributes of <html> that content/cosmetic.js sets
+ * when protection is off, paused for the tab, or the site is allowed — so
+ * everything can be switched off live without reloading.
+ *
+ * Selectors are deliberately conservative: they target known ad-slot markup,
+ * not generic words like ".ad", which anti-adblock scripts use as bait.
+ */
+
+/* — Ad placeholders ------------------------------------------------------ */
+:root:not([data-nope-off]):not([data-nope-generic-off]) :is(
+  ins.adsbygoogle,
+  .adsbygoogle,
+  [id^="google_ads_iframe"],
+  [id^="google_ads_frame"],
+  [id^="div-gpt-ad"],
+  [id^="aswift_"],
+  iframe[src*="googlesyndication.com"],
+  iframe[src*="doubleclick.net"],
+  iframe[src*="amazon-adsystem.com"],
+  iframe[src*="adnxs.com"],
+  iframe[src*="criteo.com"],
+  iframe[src*="taboola.com"],
+  iframe[src*="outbrain.com"],
+  amp-ad,
+  amp-sticky-ad,
+  amp-embed[type="taboola"],
+  amp-embed[type="outbrain"],
+  amp-embed[type="mgid"],
+  [id^="taboola-"],
+  .trc_related_container,
+  .trc_rbox_container,
+  .OUTBRAIN,
+  .ob-widget,
+  .ob-smartfeed-wrapper,
+  [id^="yandex_rtb"],
+  [id^="adfox_"],
+  #carbonads,
+  a[href^="https://ad.doubleclick.net/"],
+  a[href^="https://pubads.g.doubleclick.net/"],
+  a[href*=".g.doubleclick.net/pcs/click"]
+) {
+  display: none !important;
+}
+
+/* — Cookie & consent banners --------------------------------------------- */
+:root:not([data-nope-off]):not([data-nope-cookies-off]) :is(
+  #onetrust-consent-sdk,
+  #onetrust-banner-sdk,
+  #CybotCookiebotDialog,
+  #CybotCookiebotDialogBodyUnderlay,
+  #qc-cmp2-container,
+  .qc-cmp2-container,
+  #truste-consent-track,
+  #consent_blackbar,
+  .truste_box_overlay,
+  .truste_overlay,
+  #didomi-host,
+  #usercentrics-root,
+  #usercentrics-cmp-ui,
+  .osano-cm-window,
+  .cky-consent-container,
+  .cky-overlay,
+  #cmplz-cookiebanner-container,
+  .cmplz-cookiebanner,
+  #iubenda-cs-banner,
+  #cookie-law-info-bar,
+  .cli-modal-backdrop,
+  .cc-window.cc-banner,
+  .cc-window.cc-floating,
+  [id^="sp_message_container_"],
+  .fc-consent-root,
+  #BorlabsCookieBox,
+  #moove_gdpr_cookie_info_bar,
+  #cookie-notice,
+  #hs-eu-cookie-confirmation,
+  #cmpbox,
+  #cmpbox2,
+  .cmpboxBG,
+  #axeptio_overlay,
+  #tarteaucitronRoot,
+  #cookiescript_injected,
+  .cookiefirst-root,
+  #termsfeed-com---nb,
+  #_evidon_banner,
+  .evidon-banner,
+  #klaro
+) {
+  display: none !important;
+}
+
+/* Undo the scroll locks some consent tools leave behind. */
+:root.sp-message-open:not([data-nope-off]):not([data-nope-cookies-off]),
+:root:not([data-nope-off]):not([data-nope-cookies-off]) :is(
+  body.didomi-popup-open,
+  body.CybotCookiebotDialogActive
+) {
+  overflow: auto !important;
+}
