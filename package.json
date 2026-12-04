@@ -1,6 +1,6 @@
 {
   "name": "nope-adblocker",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Nope — a Manifest V3 ad & tracker blocker for Chrome",
   "license": "MIT",

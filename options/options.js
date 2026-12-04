@@ -1,4 +1,5 @@
 import { RULESETS, COSMETIC, send, formatFull, formatCount, normalizeHost, isValidHost } from '../lib/shared.js';
+import { EASE, swapText, tweenNumber, play, expand, collapse, rise } from '../lib/motion.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -12,18 +13,95 @@ async function load() {
 }
 
 // ---- Rendering ------------------------------------------------------------
+// Rows are updated in place, never rebuilt, so switches slide instead of jumping. Items that
+// come or go (allowed sites, hidden elements, top domains) grow in and shrink away.
 
-function switchRow({ title, sub, badge, checked, disabled, onChange }) {
+let first = true;
+
+/**
+ * Brings a container's children in line with `items`, matching them by key. New children are
+ * created and animated in; children whose item is gone are animated out, then removed.
+ */
+function sync(container, items, { key, create, update, enter, exit }) {
+  const existing = new Map();
+  for (const el of container.children) if (!el._leaving) existing.set(el.dataset.key, el);
+  const wanted = new Set(items.map(key));
+  for (const [k, el] of existing) {
+    if (wanted.has(k)) continue;
+    el._leaving = true;
+    if (first) el.remove();
+    else exit(el);
+  }
+  let cursor = container.firstElementChild;
+  for (const item of items) {
+    while (cursor?._leaving) cursor = cursor.nextElementSibling;
+    const k = key(item);
+    let el = existing.get(k);
+    const isNew = !el;
+    if (isNew) {
+      el = create(item);
+      el.dataset.key = k;
+    }
+    update?.(el, item);
+    if (el === cursor) cursor = cursor.nextElementSibling;
+    else container.insertBefore(el, cursor);
+    // Children of a brand-new parent arrive with it, so only the parent animates.
+    if (isNew && !first && container.isConnected) enter(el);
+  }
+}
+
+const growIn = (gap) => (el) => {
+  el.hidden = true;
+  expand(el, { gap });
+};
+const shrinkAway = (gap) => (el) => collapse(el, { gap, remove: true });
+
+/** Chips sit in a wrapping row: they shrink sideways so their neighbours slide over. */
+function chipIn(el) {
+  const width = el.getBoundingClientRect().width;
+  el.animate(
+    [
+      { width: '0px', paddingLeft: '0px', paddingRight: '0px', marginRight: '-8px', opacity: 0, transform: 'scale(0.85)', overflow: 'hidden' },
+      { width: `${width}px`, opacity: 1, transform: 'none', overflow: 'hidden' },
+    ],
+    { duration: 280, easing: EASE },
+  );
+}
+
+function chipOut(el) {
+  const width = el.getBoundingClientRect().width;
+  const anim = el.animate(
+    [
+      { width: `${width}px`, opacity: 1, transform: 'none', overflow: 'hidden' },
+      { width: '0px', paddingLeft: '0px', paddingRight: '0px', marginRight: '-8px', opacity: 0, transform: 'scale(0.85)', overflow: 'hidden' },
+    ],
+    { duration: 240, easing: EASE, fill: 'forwards' },
+  );
+  anim.finished.then(() => el.remove(), () => el.remove());
+}
+
+/** Shows or hides an "empty" note, growing it rather than popping it in. */
+function toggleNote(el, show) {
+  if (first) el.hidden = !show;
+  else if (show) expand(el);
+  else collapse(el);
+}
+
+function switchRow({ title, sub, onChange }) {
   const row = $('switchRow').content.firstElementChild.cloneNode(true);
   row.querySelector('.row-title').textContent = title;
   row.querySelector('.row-sub').textContent = sub;
-  row.querySelector('.badge').textContent = badge || '';
   const input = row.querySelector('input');
-  input.checked = checked;
-  input.disabled = disabled;
   input.setAttribute('aria-label', title);
   input.addEventListener('change', () => onChange(input.checked));
   return row;
+}
+
+function setSwitch(row, { checked, disabled, badge = '' }) {
+  const input = row.querySelector('input');
+  input.checked = checked;
+  input.disabled = disabled;
+  row.querySelector('.badge').textContent = badge;
 }
 
 function removeButton(label, onClick) {
@@ -37,112 +115,160 @@ function removeButton(label, onClick) {
   return b;
 }
 
+function ruleGroup(host) {
+  const group = document.createElement('div');
+  group.className = 'group';
+  const head = document.createElement('div');
+  head.className = 'group-head';
+  const name = document.createElement('span');
+  name.textContent = host;
+  const clear = document.createElement('button');
+  clear.type = 'button';
+  clear.className = 'link-btn';
+  clear.textContent = 'Remove all';
+  clear.addEventListener('click', () => update('clearCustomRules', { host }));
+  head.append(name, clear);
+  group.append(head, document.createElement('ul'));
+  return group;
+}
+
+function ruleItem(host, selector) {
+  const li = document.createElement('li');
+  const code = document.createElement('code');
+  code.textContent = selector;
+  code.title = selector;
+  li.append(code, removeButton('Show this element again', () => update('removeCustomRule', { host, selector })));
+  return li;
+}
+
+let lastEnabled = null;
+
 function render() {
   const on = settings.enabled;
   $('master').checked = on;
-  $('masterTitle').textContent = on ? 'Protection is on' : 'Protection is off';
-  $('masterSub').textContent = on ? 'Blocking in every tab' : 'Nothing is being blocked';
+  swapText($('masterTitle'), on ? 'Protection is on' : 'Protection is off');
+  swapText($('masterSub'), on ? 'Blocking in every tab' : 'Nothing is being blocked');
+  if (lastEnabled !== null && lastEnabled !== on) play(document.querySelector('.mark'), 'stamp', 600);
+  lastEnabled = on;
 
-  // Filter lists
-  $('lists').replaceChildren(
-    ...RULESETS.map((list) =>
+  // Filter lists and page cleanup
+  sync($('lists'), RULESETS, {
+    key: (list) => list.id,
+    create: (list) =>
       switchRow({
         title: list.name,
         sub: list.description,
-        badge: ruleCounts[list.id] ? `${formatFull(ruleCounts[list.id])} filters` : '',
-        checked: settings.lists[list.id],
-        disabled: !on,
         onChange: (v) => update('setList', { id: list.id, enabled: v }),
       }),
-    ),
-  );
-  $('cosmetic').replaceChildren(
-    ...COSMETIC.map((c) =>
+    update: (row, list) =>
+      setSwitch(row, {
+        checked: settings.lists[list.id],
+        disabled: !on,
+        badge: ruleCounts[list.id] ? `${formatFull(ruleCounts[list.id])} filters` : '',
+      }),
+  });
+  sync($('cosmetic'), COSMETIC, {
+    key: (c) => c.id,
+    create: (c) =>
       switchRow({
         title: c.name,
         sub: c.description,
-        checked: settings.cosmetic[c.id],
-        disabled: !on,
         onChange: (v) => update('setCosmetic', { id: c.id, enabled: v }),
       }),
-    ),
-  );
+    update: (row, c) => setSwitch(row, { checked: settings.cosmetic[c.id], disabled: !on }),
+  });
   $('lists').classList.toggle('dimmed', !on);
   $('cosmetic').classList.toggle('dimmed', !on);
 
   // Allowed sites
-  $('allowList').replaceChildren(
-    ...settings.allowlist.map((host) => {
+  sync($('allowList'), settings.allowlist, {
+    key: (host) => host,
+    create: (host) => {
       const li = document.createElement('li');
       li.append(host, removeButton(`Stop allowing ${host}`, () => update('setSiteAllowed', { host, allowed: false })));
       return li;
-    }),
-  );
-  $('allowEmpty').hidden = settings.allowlist.length > 0;
+    },
+    enter: chipIn,
+    exit: chipOut,
+  });
+  toggleNote($('allowEmpty'), settings.allowlist.length === 0);
 
-  // Hidden elements
+  // Hidden elements, grouped by site
   const hosts = Object.keys(settings.customRules).sort();
-  $('ruleList').replaceChildren(
-    ...hosts.map((host) => {
-      const group = document.createElement('div');
-      group.className = 'group';
-      const head = document.createElement('div');
-      head.className = 'group-head';
-      const name = document.createElement('span');
-      name.textContent = host;
-      const clear = document.createElement('button');
-      clear.type = 'button';
-      clear.className = 'link-btn';
-      clear.textContent = 'Remove all';
-      clear.addEventListener('click', () => update('clearCustomRules', { host }));
-      head.append(name, clear);
-      const ul = document.createElement('ul');
-      for (const selector of settings.customRules[host]) {
-        const li = document.createElement('li');
-        const code = document.createElement('code');
-        code.textContent = selector;
-        code.title = selector;
-        li.append(code, removeButton('Show this element again', () => update('removeCustomRule', { host, selector })));
-        ul.append(li);
-      }
-      group.append(head, ul);
-      return group;
-    }),
-  );
-  $('ruleEmpty').hidden = hosts.length > 0;
+  sync($('ruleList'), hosts, {
+    key: (host) => host,
+    create: ruleGroup,
+    update: (group, host) =>
+      sync(group.querySelector('ul'), settings.customRules[host], {
+        key: (selector) => selector,
+        create: (selector) => ruleItem(host, selector),
+        enter: growIn(0),
+        exit: shrinkAway(0),
+      }),
+    enter: growIn(0),
+    exit: shrinkAway(0),
+  });
+  toggleNote($('ruleEmpty'), hosts.length === 0);
 
   renderStats();
+
+  if (first) {
+    first = false;
+    reveal();
+  }
 }
 
 function renderStats() {
-  $('statTotal').textContent = formatFull(stats.total);
-  $('statAds').textContent = formatCount(stats.byList?.ads);
-  $('statTrackers').textContent = formatCount(stats.byList?.trackers);
-  $('statAnnoyances').textContent = formatCount(stats.byList?.annoyances);
+  // Numbers count up when the page opens and whenever they change.
+  const from = first ? { from: 0 } : undefined;
+  tweenNumber($('statTotal'), stats.total, formatFull, { ...from, duration: 900 });
+  tweenNumber($('statAds'), stats.byList?.ads, formatCount, from);
+  tweenNumber($('statTrackers'), stats.byList?.trackers, formatCount, from);
+  tweenNumber($('statAnnoyances'), stats.byList?.annoyances, formatCount, from);
   const since = new Date(stats.since || Date.now());
-  $('statsSince').textContent = `Since ${since.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}`;
+  swapText($('statsSince'), `Since ${since.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}`);
 
   const top = Object.entries(stats.byDomain || {})
     .sort((a, b) => b[1] - a[1])
     .slice(0, 8);
   const max = top[0]?.[1] || 1;
-  $('topList').replaceChildren(
-    ...top.map(([domain, n]) => {
+  sync($('topList'), top, {
+    key: ([domain]) => domain,
+    create: ([domain]) => {
       const li = document.createElement('li');
       const bar = document.createElement('span');
       bar.className = 'bar';
-      bar.style.width = `${Math.max(4, (n / max) * 100)}%`;
+      bar.style.width = '0%';
       const name = document.createElement('span');
       name.textContent = domain;
       const count = document.createElement('span');
       count.className = 'n';
-      count.textContent = formatFull(n);
       li.append(bar, name, count);
       return li;
-    }),
-  );
-  $('topEmpty').hidden = top.length > 0;
+    },
+    update: (li, [, n]) => {
+      const bar = li.querySelector('.bar');
+      const width = `${Math.max(4, (n / max) * 100)}%`;
+      // Set on the next frame, so new bars grow from zero instead of appearing full.
+      requestAnimationFrame(() => {
+        bar.style.width = width;
+      });
+      tweenNumber(li.querySelector('.n'), n, formatFull, { from: 0 });
+    },
+    enter: growIn(6),
+    exit: shrinkAway(6),
+  });
+  toggleNote($('topEmpty'), top.length === 0);
 }
+
+/** Shows the page once it has real content, sections rising in one after another. */
+function reveal() {
+  if (document.body.classList.contains('ready')) return;
+  void document.body.offsetWidth;
+  document.body.classList.add('ready');
+  rise([document.querySelector('.masthead-inner'), ...document.querySelectorAll('main > *')], { step: 45, distance: 10, duration: 420 });
+}
+setTimeout(reveal, 1500);
 
 // ---- Actions ----------------------------------------------------------------
 
@@ -156,8 +282,13 @@ async function update(type, payload) {
 }
 
 function showError(el, message) {
-  el.textContent = message;
-  el.hidden = !message;
+  if (!message) return void collapse(el);
+  if (el.hidden) {
+    el.textContent = el.dataset.text = message;
+    expand(el);
+  } else {
+    swapText(el, message);
+  }
 }
 
 $('master').addEventListener('change', (e) => update('setEnabled', { enabled: e.target.checked }));
@@ -213,7 +344,7 @@ $('importFile').addEventListener('change', async (e) => {
   } catch (err) {
     note.textContent = `Couldn’t import that file: ${err.message || 'invalid JSON'}`;
   }
-  note.hidden = false;
+  expand(note);
   await load();
 });
 

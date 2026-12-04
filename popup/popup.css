@@ -2,6 +2,7 @@
    Colour is used only for status: green = protected, amber = paused/allowed. */
 
 :root {
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
   --bg: #ffffff;
   --card: #f4f4f5;
   --card-hover: #ececee;
@@ -72,6 +73,18 @@ button {
   gap: 12px;
 }
 
+/* Until the first state arrives the popup stays blank, then rises in (popup.js), so it never
+   flashes placeholder text or fades from the loading look into the real one. */
+.app:not(.ready) > * {
+  opacity: 0;
+}
+
+.app:not(.ready) *,
+.app:not(.ready) *::before,
+.app:not(.ready) *::after {
+  transition: none !important;
+}
+
 /* ---- Header ---------------------------------------------------------- */
 .top {
   display: flex;
@@ -137,7 +150,9 @@ input[role='switch'] {
   height: 21px;
   border-radius: 999px;
   background: var(--track);
-  transition: background 0.18s ease;
+  transition:
+    background 0.18s ease,
+    opacity 0.25s ease;
 }
 
 .switch > span {
@@ -185,23 +200,40 @@ input:disabled + .switch {
 }
 
 /* ---- Hero ------------------------------------------------------------ */
+/* The dark "protected" card is a layer that fades over the light one, so state changes
+   dissolve instead of snapping. isolation keeps the layers behind the text. */
 .hero {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   padding: 16px 18px 18px;
   border-radius: 16px;
-  color: #fff;
+  color: var(--text);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition:
+    color 0.35s ease,
+    box-shadow 0.35s ease;
+}
+
+.hero-ink {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
   background: var(--ink);
-  box-shadow: var(--ink-edge);
-  transition: background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+  opacity: 0;
+  transition: opacity 0.35s ease;
 }
 
 .hero::before,
 .hero::after {
   content: '';
   position: absolute;
+  z-index: -1;
   border-radius: 50%;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
 }
 
 .hero::before {
@@ -220,19 +252,15 @@ input:disabled + .switch {
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-/* Not blocking: the card turns light — the dark card always means "protected". */
-.app:not([data-state='on']) .hero {
-  color: var(--text);
-  background: var(--card);
-  box-shadow: inset 0 0 0 1px var(--line);
+[data-state='on'] .hero {
+  color: #fff;
+  box-shadow: var(--ink-edge);
 }
 
-.app:not([data-state='on']) .hero::before {
-  display: none;
-}
-
-.app:not([data-state='on']) .hero::after {
-  border-color: var(--line);
+[data-state='on'] .hero-ink,
+[data-state='on'] .hero::before,
+[data-state='on'] .hero::after {
+  opacity: 1;
 }
 
 .chip {
@@ -241,20 +269,33 @@ input:disabled + .switch {
   gap: 6px;
   padding: 4px 10px 4px 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--chip);
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.01em;
+  transition: background 0.35s ease;
 }
 
-.app:not([data-state='on']) .chip {
-  background: var(--chip);
+[data-state='on'] .chip {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.chip > span:last-child {
+  display: inline-block;
 }
 
 .dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
+  background: var(--muted);
+  box-shadow: none;
+  transition:
+    background 0.35s ease,
+    box-shadow 0.35s ease;
+}
+
+[data-state='on'] .dot {
   background: var(--ok);
   box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
 }
@@ -265,20 +306,19 @@ input:disabled + .switch {
   box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
 }
 
-[data-state='off'] .dot,
-[data-state='na'] .dot,
-[data-state='loading'] .dot {
-  background: var(--muted);
-  box-shadow: none;
-}
-
+/* The big count and the shorter status line share one fixed-height slot, so the card
+   never changes size between states. */
 .count {
+  display: flex;
+  align-items: flex-end;
+  height: 44px;
   margin-top: 12px;
   font-size: 44px;
   font-weight: 750;
   line-height: 1;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
+  transition: color 0.35s ease;
 }
 
 .count.small {
@@ -295,15 +335,18 @@ input:disabled + .switch {
 .count-label {
   margin-top: 6px;
   font-size: 12.5px;
-  opacity: 0.72;
+  color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition:
+    color 0.35s ease,
+    opacity 0.35s ease;
 }
 
-.app:not([data-state='on']) .count-label {
-  opacity: 1;
-  color: var(--muted);
+[data-state='on'] .count-label {
+  color: inherit;
+  opacity: 0.72;
 }
 
 /* ---- Controls -------------------------------------------------------- */
@@ -325,7 +368,9 @@ input:disabled + .switch {
   background: none;
   text-align: left;
   cursor: pointer;
-  transition: background 0.12s;
+  transition:
+    background 0.12s,
+    opacity 0.25s ease;
 }
 
 .row + .row {
@@ -387,6 +432,7 @@ input:disabled + .switch {
 .row-sub {
   font-size: 12px;
   color: var(--muted);
+  transition: color 0.3s ease;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -447,7 +493,6 @@ input:disabled + .switch {
   box-shadow: inset 0 0 0 1px var(--line);
   font-size: 12.5px;
   font-weight: 600;
-  animation: pop 0.2s ease-out;
 }
 
 .reload[hidden] {
@@ -466,13 +511,6 @@ input:disabled + .switch {
 
 .reload button:hover {
   opacity: 0.88;
-}
-
-@keyframes pop {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
 }
 
 /* ---- Footer ---------------------------------------------------------- */
@@ -523,4 +561,176 @@ kbd {
 
 .shortcut[hidden] {
   display: none;
+}
+
+/* ---- Motion ----------------------------------------------------------- */
+/* One-shot animations started by the visitor (see lib/motion.js). Like the website, they
+   play even when the system asks for reduced motion; nothing here loops. */
+
+.row-icon svg *,
+.mark,
+.mark * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* The logo stamps itself when protection is switched on or off. */
+.mark.stamp {
+  animation: stamp 0.5s var(--ease);
+}
+
+@keyframes stamp {
+  35% {
+    transform: scale(0.8) rotate(-14deg);
+  }
+  70% {
+    transform: scale(1.08) rotate(4deg);
+  }
+}
+
+/* This tab: the window squashes and springs back while its title bar redraws. */
+.tab-bar {
+  stroke-dasharray: 1;
+}
+
+.icon-tab.play .tab-frame {
+  animation: tab-squash 0.5s var(--ease);
+}
+
+.icon-tab.play .tab-bar {
+  animation: redraw 0.45s var(--ease) 0.08s backwards;
+}
+
+@keyframes tab-squash {
+  30% {
+    transform: scale(0.8, 0.88);
+  }
+  65% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes redraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* This site: the globe turns once, its equator redrawing. */
+.globe-eq {
+  stroke-dasharray: 1;
+}
+
+.icon-globe.play .globe-mer {
+  animation: globe-turn 0.7s var(--ease);
+}
+
+.icon-globe.play .globe-eq {
+  animation: redraw 0.5s var(--ease) 0.15s backwards;
+}
+
+@keyframes globe-turn {
+  45% {
+    transform: scaleX(0.08);
+  }
+  75% {
+    transform: scaleX(1.25);
+  }
+}
+
+/* Hide an element: hovering the row makes the cursor click, with a burst at its tip. */
+.icon-pointer .cursor {
+  transform-origin: 0 0;
+}
+
+.icon-pointer .burst {
+  opacity: 0;
+  transform-origin: 100% 100%;
+}
+
+.action:hover .icon-pointer .cursor {
+  animation: cursor-click 0.45s var(--ease);
+}
+
+.action:hover .icon-pointer .burst {
+  animation: burst 0.45s ease-out 0.15s;
+}
+
+@keyframes cursor-click {
+  40% {
+    transform: translate(1px, 1px) scale(0.84);
+  }
+}
+
+@keyframes burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
+.chev {
+  transition: transform 0.25s var(--ease);
+}
+
+.action:hover .chev {
+  transform: translateX(3px);
+}
+
+/* Settings: the gear turns a quarter. */
+.link svg {
+  transition: transform 0.6s var(--ease);
+}
+
+.link:hover svg {
+  transform: rotate(90deg);
+}
+
+/* Switches: the knob stretches while pressed, like a native toggle. */
+.switch > span {
+  transition:
+    transform 0.22s cubic-bezier(0.3, 0.7, 0.4, 1.2),
+    width 0.15s ease,
+    background 0.18s ease;
+}
+
+.row:not(.disabled):active .switch > span,
+.master:active .switch > span {
+  width: 20px;
+}
+
+.row:not(.disabled):active input:checked + .switch > span {
+  transform: translateX(11px);
+}
+
+.master:active .switch.big > span {
+  width: 23px;
+}
+
+.master:active input:checked + .switch.big > span {
+  transform: translateX(14px);
+}
+
+/* Buttons give a little as they are pressed. */
+.reload button,
+.link {
+  transition:
+    transform 0.12s ease,
+    background 0.12s,
+    color 0.12s;
+}
+
+.reload button:active,
+.link:active {
+  transform: scale(0.96);
 }

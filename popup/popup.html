@@ -30,6 +30,7 @@
       </header>
 
       <section class="hero" aria-live="polite">
+        <span class="hero-ink" aria-hidden="true"></span>
         <div class="chip"><span class="dot"></span><span id="statusText">Loading…</span></div>
         <div class="count" id="pageCount">–</div>
         <div class="count-label" id="countLabel">ads &amp; trackers blocked on this page</div>
@@ -37,8 +38,8 @@
 
       <section class="card controls">
         <label class="row" id="rowTab">
-          <span class="row-icon" aria-hidden="true">
-            <svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="2.5" /><path d="M2.5 7.5h15" /></svg>
+          <span class="row-icon icon-tab" aria-hidden="true">
+            <svg viewBox="0 0 20 20"><rect class="tab-frame" x="2.5" y="4" width="15" height="12" rx="2.5" /><path class="tab-bar" pathLength="1" d="M2.5 7.5h15" /></svg>
           </span>
           <span class="row-text">
             <span class="row-title">This tab</span>
@@ -49,8 +50,8 @@
         </label>
 
         <label class="row" id="rowSite">
-          <span class="row-icon" aria-hidden="true">
-            <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" /><path d="M2.5 10h15M10 2.5c2.2 2.3 2.2 12.7 0 15M10 2.5c-2.2 2.3-2.2 12.7 0 15" /></svg>
+          <span class="row-icon icon-globe" aria-hidden="true">
+            <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" /><path class="globe-eq" pathLength="1" d="M2.5 10h15" /><path class="globe-mer" d="M10 2.5c2.2 2.3 2.2 12.7 0 15M10 2.5c-2.2 2.3-2.2 12.7 0 15" /></svg>
           </span>
           <span class="row-text">
             <span class="row-title" id="siteTitle">This site</span>
@@ -61,8 +62,8 @@
         </label>
 
         <button class="row action" id="pickBtn" type="button">
-          <span class="row-icon" aria-hidden="true">
-            <svg viewBox="0 0 20 20"><path d="M4 4l4.6 12 1.9-5.1L15.6 9 4 4Z" /><path d="m11 11 4.5 4.5" /></svg>
+          <span class="row-icon icon-pointer" aria-hidden="true">
+            <svg viewBox="0 0 20 20"><g class="cursor"><path d="M4 4l4.6 12 1.9-5.1L15.6 9 4 4Z" /><path d="m11 11 4.5 4.5" /></g><path class="burst" d="M4 .8v1.6M.8 4h1.6M1.7 1.7l1.1 1.1" /></svg>
           </span>
           <span class="row-text">
             <span class="row-title">Hide an element</span>

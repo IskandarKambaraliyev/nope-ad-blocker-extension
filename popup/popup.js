@@ -1,4 +1,5 @@
 import { send, formatCount, formatFull } from '../lib/shared.js';
+import { swapText, tweenNumber, resetNumber, crossfade, play, expand, collapse, rise } from '../lib/motion.js';
 
 const $ = (id) => document.getElementById(id);
 const app = document.querySelector('.app');
@@ -49,26 +50,57 @@ const COPY = {
   }),
 };
 
+/** What the last render showed, so only real changes animate. */
+let shown = null;
+/** Whether the hero shows the blocked count or a short status line. */
+let countMode = null;
+
+/** The hero's big line: counts up to the number, or crossfades to a status line. */
+function renderCount(view, s, copy) {
+  const el = $('pageCount');
+  const mode = view === 'on' ? 'number' : 'text';
+  if (mode === countMode) {
+    // While switching modes, the switch itself shows the latest value when it lands.
+    if (mode === 'number' && !el._nopeQueue) tweenNumber(el, s.pageCount, formatFull);
+    if (mode === 'text') swapText(el, copy.count);
+    return;
+  }
+  const first = countMode === null;
+  countMode = mode;
+  resetNumber(el);
+  if (mode === 'text') el.dataset.text = copy.count;
+  else delete el.dataset.text;
+  const apply = () => {
+    el.classList.toggle('small', mode === 'text');
+    if (mode === 'number') tweenNumber(el, state.pageCount, formatFull, { from: 0 });
+    else el.textContent = el.dataset.text;
+  };
+  if (first) apply();
+  else crossfade(el, apply);
+}
+
 function render() {
   const s = state;
   const view = viewState(s);
   const copy = COPY[view](s);
+  const first = shown === null;
   app.dataset.state = view;
 
   $('master').checked = s.enabled;
-  $('masterLabel').textContent = s.enabled ? 'On' : 'Off';
+  swapText($('masterLabel'), s.enabled ? 'On' : 'Off');
 
-  $('statusText').textContent = copy.status;
-  $('pageCount').textContent = copy.count;
-  $('pageCount').classList.toggle('small', view !== 'on');
-  $('countLabel').textContent = copy.label;
+  swapText($('statusText'), copy.status);
+  renderCount(view, s, copy);
+  swapText($('countLabel'), copy.label);
 
   // This tab
   const tabToggle = $('tabToggle');
   tabToggle.checked = s.supported && !s.paused && !s.allowed;
   tabToggle.disabled = !s.enabled || !s.supported || s.allowed;
   $('rowTab').classList.toggle('disabled', tabToggle.disabled);
-  $('tabSub').textContent = !s.supported
+  swapText(
+    $('tabSub'),
+    !s.supported
     ? 'Not available on this page'
     : !s.enabled
       ? 'Protection is off everywhere'
@@ -76,7 +108,8 @@ function render() {
         ? 'Follows the site setting below'
         : s.paused
           ? 'Paused until you close this tab'
-          : 'Blocking ads on this tab';
+          : 'Blocking ads on this tab',
+  );
   $('tabSub').classList.toggle('warn', s.supported && s.enabled && s.paused && !s.allowed);
 
   // This site
@@ -84,8 +117,10 @@ function render() {
   siteToggle.checked = s.supported && !s.allowed;
   siteToggle.disabled = !s.enabled || !s.supported;
   $('rowSite').classList.toggle('disabled', siteToggle.disabled);
-  $('siteTitle').textContent = s.host || 'This site';
-  $('siteSub').textContent = !s.supported
+  swapText($('siteTitle'), s.host || 'This site');
+  swapText(
+    $('siteSub'),
+    !s.supported
     ? 'Not available on this page'
     : !s.enabled
       ? 'Protection is off everywhere'
@@ -93,22 +128,52 @@ function render() {
       ? s.allowedBy === s.host
         ? 'Ads allowed on every visit'
         : `Allowed via ${s.allowedBy}`
-      : 'Blocking on every visit';
+        : 'Blocking on every visit',
+  );
   $('siteSub').classList.toggle('warn', s.supported && s.enabled && s.allowed);
 
   // Picker
   const pick = $('pickBtn');
   pick.disabled = !s.supported;
   pick.classList.toggle('disabled', !s.supported);
-  $('pickSub').textContent = s.hiddenCount
-    ? `${s.hiddenCount} element${s.hiddenCount === 1 ? '' : 's'} hidden on this site`
-    : 'Point and click to remove anything';
+  swapText(
+    $('pickSub'),
+    s.hiddenCount
+      ? `${s.hiddenCount} element${s.hiddenCount === 1 ? '' : 's'} hidden on this site`
+      : 'Point and click to remove anything',
+  );
 
-  // Lifetime stats
-  $('statTotal').textContent = formatCount(s.stats.total);
-  $('statAds').textContent = formatCount(s.stats.byList?.ads);
-  $('statTrackers').textContent = formatCount(s.stats.byList?.trackers);
+  // Lifetime stats count up when the popup opens, then follow new blocks.
+  const from = first ? { from: 0 } : undefined;
+  tweenNumber($('statTotal'), s.stats.total, formatCount, from);
+  tweenNumber($('statAds'), s.stats.byList?.ads, formatCount, from);
+  tweenNumber($('statTrackers'), s.stats.byList?.trackers, formatCount, from);
+
+  // The switches' icons play when their setting changes (not when the popup opens).
+  const now = { enabled: s.enabled, tab: tabToggle.checked, site: siteToggle.checked };
+  if (!first) {
+    if (now.enabled !== shown.enabled) play(document.querySelector('.mark'), 'stamp', 600);
+    if (now.tab !== shown.tab) play(document.querySelector('.icon-tab'), 'play', 700);
+    if (now.site !== shown.site) play(document.querySelector('.icon-globe'), 'play', 900);
+  }
+  shown = now;
+
+  if (first) reveal();
 }
+
+/** Shows the popup once it has real content: colours snap into place, then it rises in. */
+function reveal() {
+  if (app.classList.contains('ready')) return;
+  void app.offsetWidth; // apply the first state without transitions
+  app.classList.add('ready');
+  rise(app.children);
+}
+// If the background never answers, show the placeholders rather than nothing.
+setTimeout(reveal, 1200);
+
+const reloadBar = $('reloadBar');
+const showReload = () => expand(reloadBar, { gap: 12 });
+const hideReload = () => collapse(reloadBar, { gap: 12 });
 
 async function act(fn) {
   if (busy) return;
@@ -126,14 +191,14 @@ async function act(fn) {
 $('master').addEventListener('change', (e) =>
   act(async () => {
     await send('setEnabled', { enabled: e.target.checked });
-    if (state?.supported) $('reloadBar').hidden = false;
+    if (state?.supported) showReload();
   }),
 );
 
 $('tabToggle').addEventListener('change', (e) =>
   act(async () => {
     await send('setTabPaused', { tabId: tab.id, paused: !e.target.checked });
-    $('reloadBar').hidden = true;
+    hideReload();
     await chrome.tabs.reload(tab.id);
   }),
 );
@@ -141,7 +206,7 @@ $('tabToggle').addEventListener('change', (e) =>
 $('siteToggle').addEventListener('change', (e) =>
   act(async () => {
     await send('setSiteAllowed', { host: state.host, allowed: !e.target.checked });
-    $('reloadBar').hidden = true;
+    hideReload();
     await chrome.tabs.reload(tab.id);
   }),
 );
@@ -151,13 +216,13 @@ $('pickBtn').addEventListener('click', async () => {
     await send('startPicker', { tabId: tab.id });
     window.close();
   } catch (err) {
-    $('pickSub').textContent = 'This page can’t be edited';
+    swapText($('pickSub'), 'This page can’t be edited');
     console.error('[Nope]', err);
   }
 });
 
 $('reloadBtn').addEventListener('click', async () => {
-  $('reloadBar').hidden = true;
+  hideReload();
   await chrome.tabs.reload(tab.id);
 });
 
