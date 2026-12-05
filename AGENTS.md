@@ -35,6 +35,11 @@ notes) lives in a separate repository: `~/Desktop/react/nope-ad-blocker-landing`
   `content/generic.css`; `npm run package` builds `dist/nope.zip` for the store.
 - Keep the extension light: everything in `content/` runs on every page, and the service
   worker starts cold often. Measure before and after a change that adds work there.
+- A personal Safari (iPhone) build lives in `~/Desktop/swift/nope-safari` and copies this
+  repository with its `sync-extension.sh`. Keep browser-specific APIs optional (call them
+  with `?.`): Safari on iPhone has no keyboard shortcuts, right-click menu or session-storage
+  access level, and loads the background as a classic script (its sync merges `lib/shared.js`
+  into it, so keep `background.js`'s imports to that one module).
 - Short, visitor-started animations use the shared helpers in `lib/` (`motion.js`,
   `springs.js`, `switch.js`), which are ports of the owner's ui project
   (`~/Desktop/react/ui`).
