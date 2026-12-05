@@ -169,7 +169,7 @@ async function refreshAllActions() {
   await Promise.all([
     chrome.action.setIcon({ path: s.enabled ? ICON_ON : ICON_OFF }),
     chrome.action.setTitle({ title: s.enabled ? TITLES.na : TITLES.off }),
-    chrome.declarativeNetRequest.setExtensionActionOptions({ displayActionCountAsBadgeText: s.enabled }),
+    chrome.declarativeNetRequest.setExtensionActionOptions?.({ displayActionCountAsBadgeText: s.enabled }),
   ]);
   const tabs = await chrome.tabs.query({});
   await Promise.all(tabs.map((t) => refreshAction(t.id, t.url)));
@@ -555,13 +555,15 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // ---------------------------------------------------------------------------
 // Context menu & keyboard shortcut
 // ---------------------------------------------------------------------------
+// Not every browser has these: Safari on iPhone has neither, so both are optional below, as
+// are the badge counter and session-storage access that Chrome offers.
 
-chrome.contextMenus.onClicked.addListener((info, tab) => {
+chrome.contextMenus?.onClicked.addListener((info, tab) => {
   if (info.menuItemId !== MENU_HIDE_ELEMENT || !tab?.id) return;
   actions.startPicker({ tabId: tab.id, frameId: info.frameId }).catch(() => {});
 });
 
-chrome.commands.onCommand.addListener(async (command, tab) => {
+chrome.commands?.onCommand.addListener(async (command, tab) => {
   if (command !== 'toggle-tab') return;
   tab ??= (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
   if (!tab?.id || !isSupportedUrl(tab.url)) return;
@@ -576,7 +578,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 
 async function init() {
   // Content scripts read pausedTabs from session storage.
-  await chrome.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' });
+  await chrome.storage.session.setAccessLevel?.({ accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' });
   await Promise.all([syncRulesets(), syncAllowlist(), syncPausedTabs()]);
   await chrome.action.setBadgeBackgroundColor({ color: '#18181b' });
   await chrome.action.setBadgeTextColor?.({ color: '#ffffff' });
@@ -607,7 +609,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
     await chrome.storage.local.set({ ...withDefaults({}), stats: { ...emptyStats(), lastTs: Date.now() } });
     settingsCache = null;
   }
-  chrome.contextMenus.removeAll(() => {
+  chrome.contextMenus?.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU_HIDE_ELEMENT,
       title: 'Hide this element…',

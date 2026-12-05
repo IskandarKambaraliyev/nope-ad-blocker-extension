@@ -358,10 +358,15 @@ $('editShortcut').addEventListener('click', () => chrome.tabs.create({ url: 'chr
 
 $('version').textContent = `Ads? Nope. · Version ${chrome.runtime.getManifest().version}`;
 
-chrome.commands.getAll().then((commands) => {
-  const shortcut = commands.find((c) => c.name === 'toggle-tab')?.shortcut;
-  $('shortcutSub').textContent = shortcut ? `Keyboard shortcut: ${shortcut}` : 'No shortcut assigned';
-});
+if (chrome.commands?.getAll) {
+  chrome.commands.getAll().then((commands) => {
+    const shortcut = commands.find((c) => c.name === 'toggle-tab')?.shortcut;
+    $('shortcutSub').textContent = shortcut ? `Keyboard shortcut: ${shortcut}` : 'No shortcut assigned';
+  });
+} else {
+  // No keyboard shortcuts in this browser (Safari on iPhone).
+  $('editShortcut').closest('.row').remove();
+}
 
 fetch('../rules/meta.json')
   .then((r) => r.json())

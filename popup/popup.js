@@ -336,8 +336,9 @@ $('openSettings').addEventListener('click', () => {
   window.close();
 });
 
-// Show the real shortcut (users can change it at chrome://extensions/shortcuts).
-chrome.commands.getAll().then((commands) => {
+// Show the real shortcut (users can change it at chrome://extensions/shortcuts). Browsers
+// without keyboard shortcuts (Safari on iPhone) hide it.
+(chrome.commands?.getAll?.() ?? Promise.resolve([])).then((commands) => {
   const shortcut = commands.find((c) => c.name === 'toggle-tab')?.shortcut;
   const el = document.querySelector('.shortcut');
   if (!shortcut) {

@@ -54,6 +54,11 @@ body {
   background: var(--bg);
 }
 
+/* Anything marked hidden stays hidden, whatever display its class gives it. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   width: 340px;
   font: 13px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, 'Helvetica Neue', sans-serif;
@@ -83,6 +88,13 @@ button {
 .app:not(.ready) *::before,
 .app:not(.ready) *::after {
   transition: none !important;
+}
+
+/* On touch screens (Safari on iPhone and iPad) the popup is a sheet: fill it. */
+@media (hover: none) and (pointer: coarse) {
+  body {
+    width: auto;
+  }
 }
 
 /* ---- Header ---------------------------------------------------------- */
