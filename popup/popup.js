@@ -7,7 +7,9 @@ const app = document.querySelector('.app');
 
 let tab = null;
 let state = null;
-let busy = false;
+
+/** Changes sent to the background that haven't been answered yet. */
+let pending = 0;
 
 /** Bumped by every change made here, so an older answer can't overwrite a newer state. */
 let epoch = 0;
@@ -236,7 +238,7 @@ function setHiddenOpen(open) {
 
 /** Shows hidden elements again: gone from the list at once, back on the page a moment later. */
 function unhide(selectors) {
-  if (!state || busy) return;
+  if (!state) return;
   const host = state.host;
   const all = selectors.length === state.hidden.length;
   preview({ hidden: state.hidden.filter((item) => !selectors.includes(item.selector)) });
@@ -261,17 +263,21 @@ const reloadBar = $('reloadBar');
 const showReload = () => expand(reloadBar, { gap: 12 });
 const hideReload = () => collapse(reloadBar, { gap: 12 });
 
+/**
+ * Sends a change at once, even while an earlier one is still being saved (on Safari that can
+ * take seconds). The background applies changes in the order they arrive, so a quick second
+ * flip is never lost and the last position wins. The popup reloads its state only once every
+ * change has been answered, so an older answer can't flip a switch back.
+ */
 async function act(fn) {
-  if (busy) return;
-  busy = true;
+  pending++;
   epoch++;
   try {
     await fn();
   } catch (err) {
     console.error('[Nope]', err);
   } finally {
-    busy = false;
-    await load().catch(() => {});
+    if (--pending === 0) await load().catch(() => {});
   }
 }
 
@@ -280,36 +286,41 @@ async function act(fn) {
  * background replies. The reply (act → load) then confirms it, or puts it back.
  */
 function preview(patch) {
-  if (!state || busy) return;
+  if (!state) return;
   epoch++;
   state = { ...state, ...patch };
   render();
 }
 
 $('master').addEventListener('change', (e) => {
-  preview({ enabled: e.target.checked });
+  const enabled = e.target.checked;
+  preview({ enabled });
   act(async () => {
-    await send('setEnabled', { enabled: e.target.checked });
+    await send('setEnabled', { enabled });
     if (state?.supported) showReload();
   });
 });
 
 $('tabToggle').addEventListener('change', (e) => {
-  preview({ paused: !e.target.checked });
+  const paused = !e.target.checked;
+  const tabId = tab.id;
+  preview({ paused });
   act(async () => {
-    await send('setTabPaused', { tabId: tab.id, paused: !e.target.checked });
+    await send('setTabPaused', { tabId, paused });
     hideReload();
-    await chrome.tabs.reload(tab.id);
+    await chrome.tabs.reload(tabId);
   });
 });
 
 $('siteToggle').addEventListener('change', (e) => {
   const allowed = !e.target.checked;
-  preview({ allowed, allowedBy: allowed ? state.host : null });
+  const { host } = state;
+  const tabId = tab.id;
+  preview({ allowed, allowedBy: allowed ? host : null });
   act(async () => {
-    await send('setSiteAllowed', { host: state.host, allowed });
+    await send('setSiteAllowed', { host, allowed });
     hideReload();
-    await chrome.tabs.reload(tab.id);
+    await chrome.tabs.reload(tabId);
   });
 });
 
@@ -355,5 +366,5 @@ $('openSettings').addEventListener('click', () => {
 load().catch((err) => console.error('[Nope]', err));
 // Keep the page counter live while the popup is open.
 setInterval(() => {
-  if (!busy) load().catch(() => {});
+  if (!pending) load().catch(() => {});
 }, 1000);

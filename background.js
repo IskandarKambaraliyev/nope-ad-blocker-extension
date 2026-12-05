@@ -92,6 +92,10 @@ async function syncRulesets() {
     (id) => s.enabled && (id === 'cookies' ? s.cosmetic.cookies : s.lists[id]),
   );
   const disableRulesetIds = RULESET_IDS.filter((id) => !enableRulesetIds.includes(id));
+  // Ask only for real changes: each call rebuilds the blocker (on Safari that takes seconds),
+  // and on startup the lists are usually already as they should be.
+  const on = new Set(await chrome.declarativeNetRequest.getEnabledRulesets());
+  if (enableRulesetIds.every((id) => on.has(id)) && disableRulesetIds.every((id) => !on.has(id))) return;
   await chrome.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds, disableRulesetIds });
 }
 
