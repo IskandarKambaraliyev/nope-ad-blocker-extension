@@ -54,7 +54,7 @@ let settingsCache = null;
 
 function getSettings() {
   settingsCache ??= chrome.storage.local
-    .get(['enabled', 'lists', 'cosmetic', 'allowlist', 'customRules', 'whatsNew'])
+    .get(['enabled', 'lists', 'cosmetic', 'allowlist', 'customRules', 'ruleLabels', 'whatsNew'])
     .then(withDefaults);
   return settingsCache;
 }
@@ -259,32 +259,40 @@ const actions = {
     await saveSettings({ whatsNew: Boolean(enabled) });
   },
 
-  async addCustomRule({ host, selector }) {
+  async addCustomRule({ host, selector, label }) {
     host = normalizeHost(host);
     selector = String(selector || '').trim();
     if (!isValidHost(host)) throw new Error('Enter a valid domain, like example.com');
     if (!selector || selector.length > 500 || /[{}]/.test(selector)) throw new Error('Invalid CSS selector');
-    const { customRules } = await getSettings();
+    const { customRules, ruleLabels } = await getSettings();
     const list = customRules[host] || [];
-    if (!list.includes(selector)) {
-      await saveSettings({ customRules: { ...customRules, [host]: [...list, selector] } });
-    }
+    const patch = {};
+    if (!list.includes(selector)) patch.customRules = { ...customRules, [host]: [...list, selector] };
+    // A few words about what was hidden (from the picker), shown instead of the selector.
+    const words = typeof label === 'string' ? label.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+    if (words) patch.ruleLabels = { ...ruleLabels, [host]: { ...ruleLabels[host], [selector]: words } };
+    if (Object.keys(patch).length) await saveSettings(patch);
   },
 
   async removeCustomRule({ host, selector }) {
-    const { customRules } = await getSettings();
+    const { customRules, ruleLabels } = await getSettings();
     const list = (customRules[host] || []).filter((s) => s !== selector);
     const next = { ...customRules };
     if (list.length) next[host] = list;
     else delete next[host];
-    await saveSettings({ customRules: next });
+    const labels = { ...ruleLabels, [host]: { ...ruleLabels[host] } };
+    delete labels[host][selector];
+    if (!Object.keys(labels[host]).length) delete labels[host];
+    await saveSettings({ customRules: next, ruleLabels: labels });
   },
 
   async clearCustomRules({ host }) {
-    const { customRules } = await getSettings();
+    const { customRules, ruleLabels } = await getSettings();
     const next = { ...customRules };
     delete next[host];
-    await saveSettings({ customRules: next });
+    const labels = { ...ruleLabels };
+    delete labels[host];
+    await saveSettings({ customRules: next, ruleLabels: labels });
   },
 
   async getPopupState({ tabId, url }) {
@@ -311,6 +319,9 @@ const actions = {
       allowedBy,
       pageCount,
       hiddenCount: host ? (s.customRules[host] || []).length : 0,
+      hidden: host
+        ? (s.customRules[host] || []).map((selector) => ({ selector, label: s.ruleLabels[host]?.[selector] || '' }))
+        : [],
       stats: stats || emptyStats(),
     };
   },
@@ -370,7 +381,7 @@ const contentActions = {
     return { tabId: sender.tab?.id ?? -1, ...hide };
   },
   async addCustomRule(msg, sender) {
-    return actions.addCustomRule({ host: hostFromUrl(sender.url), selector: msg.selector });
+    return actions.addCustomRule({ host: hostFromUrl(sender.url), selector: msg.selector, label: msg.label });
   },
 };
 

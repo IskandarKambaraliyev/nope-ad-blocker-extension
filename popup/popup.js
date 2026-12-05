@@ -1,5 +1,5 @@
 import { send, formatCount, formatFull } from '../lib/shared.js';
-import { swapText, swapLayer, tweenNumber, play, expand, collapse, rise } from '../lib/motion.js';
+import { swapText, swapLayer, tweenNumber, play, expand, collapse, rise, syncList } from '../lib/motion.js';
 import { enhanceSwitch, updateSwitches } from '../lib/switch.js';
 
 const $ = (id) => document.getElementById(id);
@@ -9,9 +9,15 @@ let tab = null;
 let state = null;
 let busy = false;
 
+/** Bumped by every change made here, so an older answer can't overwrite a newer state. */
+let epoch = 0;
+
 async function load() {
+  const asked = epoch;
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  state = await send('getPopupState', { tabId: tab?.id, url: tab?.url });
+  const next = await send('getPopupState', { tabId: tab?.id, url: tab?.url });
+  if (asked !== epoch) return; // the visitor changed something meanwhile; a fresh load follows
+  state = next;
   render();
 }
 
@@ -79,7 +85,7 @@ function renderCount(view, s, copy) {
         layer.textContent = key;
       }
     },
-    { keep: true, instant: first },
+    { keep: true, instant: first, blur: 6, duration: 420 },
   );
 }
 
@@ -91,7 +97,7 @@ function render() {
   app.dataset.state = view;
 
   $('master').checked = s.enabled;
-  swapText($('masterLabel'), s.enabled ? 'On' : 'Off');
+  swapText($('masterLabel'), s.enabled ? 'On' : 'Off', { resize: true });
 
   swapText($('statusText'), copy.status, { resize: true });
   renderCount(view, s, copy);
@@ -140,12 +146,7 @@ function render() {
   const pick = $('pickBtn');
   pick.disabled = !s.supported;
   pick.classList.toggle('disabled', !s.supported);
-  swapText(
-    $('pickSub'),
-    s.hiddenCount
-      ? `${s.hiddenCount} element${s.hiddenCount === 1 ? '' : 's'} hidden on this site`
-      : 'Point and click to remove anything',
-  );
+  renderHidden(s, first);
 
   // Lifetime stats count up when the popup opens, then follow new blocks.
   const from = first ? { from: 0 } : undefined;
@@ -169,6 +170,83 @@ function render() {
   if (first) reveal();
 }
 
+const EYE =
+  '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5Z" /><circle cx="10" cy="10" r="2.2" /></svg>';
+
+/** One element hidden on this site: what it was, its selector, and a button to show it again. */
+function hiddenItem({ selector, label }) {
+  const li = document.createElement('li');
+  li.className = 'hidden-item';
+  const text = document.createElement('span');
+  text.className = 'hidden-text';
+  const name = document.createElement('span');
+  name.className = 'hidden-label';
+  name.textContent = label || 'Element';
+  const code = document.createElement('code');
+  code.className = 'hidden-selector';
+  code.textContent = selector;
+  code.title = selector;
+  text.append(name, code);
+  const show = document.createElement('button');
+  show.type = 'button';
+  show.className = 'unhide';
+  show.innerHTML = `${EYE}<span>Show</span>`;
+  show.setAttribute('aria-label', `Show ${label || selector} again`);
+  show.addEventListener('click', () => unhide([selector]));
+  li.append(text, show);
+  return li;
+}
+
+let hiddenOpen = false;
+
+/** The "Hidden on this site" row and its list, which opens under it. */
+function renderHidden(s, first) {
+  const toggle = $('hiddenToggle');
+  const panel = $('hiddenPanel');
+  const items = s.supported ? s.hidden || [] : [];
+  if (items.length && toggle.hidden) {
+    if (first) toggle.hidden = false;
+    else expand(toggle);
+  } else if (!items.length && !toggle.hidden) {
+    setHiddenOpen(false);
+    collapse(toggle);
+  }
+  if (items.length) {
+    swapText($('hiddenSub'), `${items.length} element${items.length === 1 ? '' : 's'} · tap to review`);
+  }
+  syncList($('hiddenItems'), items, {
+    key: (item) => item.selector,
+    create: hiddenItem,
+    enter: (el) => {
+      el.hidden = true;
+      expand(el);
+    },
+    exit: (el) => collapse(el, { remove: true }),
+    animate: !first,
+  });
+}
+
+function setHiddenOpen(open) {
+  if (hiddenOpen === open) return;
+  hiddenOpen = open;
+  $('hiddenToggle').setAttribute('aria-expanded', String(open));
+  if (open) expand($('hiddenPanel'));
+  else collapse($('hiddenPanel'));
+}
+
+/** Shows hidden elements again: gone from the list at once, back on the page a moment later. */
+function unhide(selectors) {
+  if (!state || busy) return;
+  const host = state.host;
+  const all = selectors.length === state.hidden.length;
+  preview({ hidden: state.hidden.filter((item) => !selectors.includes(item.selector)) });
+  act(() =>
+    all
+      ? send('clearCustomRules', { host })
+      : Promise.all(selectors.map((selector) => send('removeCustomRule', { host, selector }))),
+  );
+}
+
 /** Shows the popup once it has real content: colours snap into place, then it rises in. */
 function reveal() {
   if (app.classList.contains('ready')) return;
@@ -186,6 +264,7 @@ const hideReload = () => collapse(reloadBar, { gap: 12 });
 async function act(fn) {
   if (busy) return;
   busy = true;
+  epoch++;
   try {
     await fn();
   } catch (err) {
@@ -196,28 +275,46 @@ async function act(fn) {
   }
 }
 
-$('master').addEventListener('change', (e) =>
+/**
+ * Shows a switch's result at once, so the text changes with the switch instead of after the
+ * background replies. The reply (act → load) then confirms it, or puts it back.
+ */
+function preview(patch) {
+  if (!state || busy) return;
+  epoch++;
+  state = { ...state, ...patch };
+  render();
+}
+
+$('master').addEventListener('change', (e) => {
+  preview({ enabled: e.target.checked });
   act(async () => {
     await send('setEnabled', { enabled: e.target.checked });
     if (state?.supported) showReload();
-  }),
-);
+  });
+});
 
-$('tabToggle').addEventListener('change', (e) =>
+$('tabToggle').addEventListener('change', (e) => {
+  preview({ paused: !e.target.checked });
   act(async () => {
     await send('setTabPaused', { tabId: tab.id, paused: !e.target.checked });
     hideReload();
     await chrome.tabs.reload(tab.id);
-  }),
-);
+  });
+});
 
-$('siteToggle').addEventListener('change', (e) =>
+$('siteToggle').addEventListener('change', (e) => {
+  const allowed = !e.target.checked;
+  preview({ allowed, allowedBy: allowed ? state.host : null });
   act(async () => {
-    await send('setSiteAllowed', { host: state.host, allowed: !e.target.checked });
+    await send('setSiteAllowed', { host: state.host, allowed });
     hideReload();
     await chrome.tabs.reload(tab.id);
-  }),
-);
+  });
+});
+
+$('hiddenToggle').addEventListener('click', () => setHiddenOpen(!hiddenOpen));
+$('unhideAll').addEventListener('click', () => unhide(state.hidden.map((item) => item.selector)));
 
 $('pickBtn').addEventListener('click', async () => {
   try {

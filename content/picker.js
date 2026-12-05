@@ -283,10 +283,31 @@
     updateBar();
   }
 
+  const KINDS = {
+    img: 'Image', picture: 'Image', svg: 'Graphic', canvas: 'Graphic', video: 'Video', audio: 'Audio',
+    iframe: 'Embedded frame', a: 'Link', button: 'Button', h1: 'Heading', h2: 'Heading', h3: 'Heading',
+    h4: 'Heading', h5: 'Heading', h6: 'Heading', p: 'Paragraph', aside: 'Sidebar', nav: 'Menu',
+    header: 'Header', footer: 'Footer', section: 'Section', article: 'Article', ul: 'List', ol: 'List',
+    li: 'List item', form: 'Form', ins: 'Ad slot', table: 'Table', figure: 'Figure', dialog: 'Pop-up',
+  };
+
+  /** A few words about the element, so a person can recognise it later (the popup's list). */
+  function describeForPeople(el) {
+    const kind = KINDS[el.localName] || 'Box';
+    const raw =
+      el.getAttribute('aria-label') || el.getAttribute('alt') || el.getAttribute('title') || el.innerText || '';
+    const text = raw.replace(/\s+/g, ' ').trim();
+    if (!text) return kind;
+    return `${kind} “${text.length > 40 ? `${text.slice(0, 39).trimEnd()}…` : text}”`;
+  }
+
   async function hide() {
     const el = selected();
     if (!el) return;
     const selector = buildSelector(el);
+    const label = describeForPeople(el);
+    // Marked, so the element can come back if the rule is removed while this page is open.
+    el.dataset.nopePicked = selector;
     state.done = true;
     const gone = vanish(el);
     box
@@ -298,7 +319,7 @@
     await gone;
     let saved = true;
     try {
-      const res = await chrome.runtime.sendMessage({ type: 'addCustomRule', selector });
+      const res = await chrome.runtime.sendMessage({ type: 'addCustomRule', selector, label });
       if (!res || !res.ok) throw new Error(res?.error);
     } catch {
       saved = false;
@@ -307,7 +328,7 @@
       shadow.querySelector('.btns').hidden = true;
       selOut.textContent = '';
       msg.textContent = saved
-        ? 'Hidden on this site. Undo it any time in Nope settings.'
+        ? 'Hidden on this site. Bring it back any time from Nope’s popup.'
         : 'Hidden for now, but it could not be saved.';
     });
     setTimeout(teardown, 1800);

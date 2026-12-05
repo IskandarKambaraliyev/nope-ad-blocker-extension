@@ -1,5 +1,5 @@
 import { RULESETS, COSMETIC, send, formatFull, formatCount, normalizeHost, isValidHost } from '../lib/shared.js';
-import { EASE, swapText, tweenNumber, play, expand, collapse, rise } from '../lib/motion.js';
+import { EASE, swapText, tweenNumber, play, expand, collapse, rise, syncList } from '../lib/motion.js';
 import { enhanceSwitch, updateSwitches } from '../lib/switch.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,37 +19,8 @@ async function load() {
 
 let first = true;
 
-/**
- * Brings a container's children in line with `items`, matching them by key. New children are
- * created and animated in; children whose item is gone are animated out, then removed.
- */
-function sync(container, items, { key, create, update, enter, exit }) {
-  const existing = new Map();
-  for (const el of container.children) if (!el._leaving) existing.set(el.dataset.key, el);
-  const wanted = new Set(items.map(key));
-  for (const [k, el] of existing) {
-    if (wanted.has(k)) continue;
-    el._leaving = true;
-    if (first) el.remove();
-    else exit(el);
-  }
-  let cursor = container.firstElementChild;
-  for (const item of items) {
-    while (cursor?._leaving) cursor = cursor.nextElementSibling;
-    const k = key(item);
-    let el = existing.get(k);
-    const isNew = !el;
-    if (isNew) {
-      el = create(item);
-      el.dataset.key = k;
-    }
-    update?.(el, item);
-    if (el === cursor) cursor = cursor.nextElementSibling;
-    else container.insertBefore(el, cursor);
-    // Children of a brand-new parent arrive with it, so only the parent animates.
-    if (isNew && !first && container.isConnected) enter(el);
-  }
-}
+/** The shared keyed list updater; nothing animates on the page's first render. */
+const sync = (container, items, options) => syncList(container, items, { ...options, animate: !first });
 
 const growIn = (gap) => (el) => {
   el.hidden = true;
@@ -111,7 +82,9 @@ function removeButton(label, onClick) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'x';
-  b.textContent = '×';
+  // Drawn, not the "×" character: a glyph sits off-centre in its box, which shows as the
+  // button turns on hover.
+  b.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg>';
   b.title = label;
   b.setAttribute('aria-label', label);
   b.addEventListener('click', onClick);
@@ -137,10 +110,21 @@ function ruleGroup(host) {
 
 function ruleItem(host, selector) {
   const li = document.createElement('li');
+  const text = document.createElement('span');
+  text.className = 'rule-text';
+  // What the element was, in words, when it was hidden with the picker.
+  const label = settings.ruleLabels?.[host]?.[selector];
+  if (label) {
+    const name = document.createElement('span');
+    name.className = 'rule-label';
+    name.textContent = label;
+    text.append(name);
+  }
   const code = document.createElement('code');
   code.textContent = selector;
   code.title = selector;
-  li.append(code, removeButton('Show this element again', () => update('removeCustomRule', { host, selector })));
+  text.append(code);
+  li.append(text, removeButton('Show this element again', () => update('removeCustomRule', { host, selector })));
   return li;
 }
 
@@ -333,8 +317,19 @@ $('resetStats').addEventListener('click', async () => {
 });
 
 $('exportBtn').addEventListener('click', () => {
-  const { enabled, lists, cosmetic, allowlist, customRules, whatsNew } = settings;
-  const data = { app: 'nope', version: 1, exportedAt: new Date().toISOString(), enabled, lists, cosmetic, allowlist, customRules, whatsNew };
+  const { enabled, lists, cosmetic, allowlist, customRules, ruleLabels, whatsNew } = settings;
+  const data = {
+    app: 'nope',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    enabled,
+    lists,
+    cosmetic,
+    allowlist,
+    customRules,
+    ruleLabels,
+    whatsNew,
+  };
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: 'nope-settings.json' });
   a.click();

@@ -134,6 +134,11 @@ button {
   color: var(--muted);
 }
 
+/* "On" and "Off" hug the switch while they crossfade, so neither jumps sideways. */
+.master-label.at {
+  justify-items: end;
+}
+
 /* ---- Switch ---------------------------------------------------------- */
 /* The ui project's switch (lib/switch.js): a track, an indicator that fades the checked
    colour in, and an SVG thumb whose edges spring separately, so it stretches as it slides. */
@@ -456,6 +461,135 @@ input:disabled + .switch {
 .action:focus-visible {
   outline: 2px solid var(--on);
   outline-offset: -2px;
+}
+
+/* ---- Hidden on this site --------------------------------------------- */
+/* The chevron turns down while the list is open. */
+.chev-open {
+  transition: transform 0.3s var(--ease);
+}
+
+[aria-expanded='true'] > .chev-open,
+.action[aria-expanded='true']:hover .chev-open {
+  transform: rotate(90deg);
+}
+
+/* The eye's slash draws away while the list is open: the elements can be seen again. */
+.icon-eye .slash {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.35s var(--ease);
+}
+
+[aria-expanded='true'] .icon-eye .slash {
+  stroke-dashoffset: 1;
+}
+
+.hidden-panel {
+  padding: 2px 8px 8px;
+  border-top: 1px solid var(--line);
+}
+
+.hidden-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hidden-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 4px 7px 6px;
+}
+
+.hidden-item + .hidden-item {
+  border-top: 1px solid var(--line);
+}
+
+.hidden-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.hidden-label,
+.hidden-selector {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hidden-label {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.hidden-selector {
+  font: 10.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted);
+}
+
+.unhide {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px 4px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    transform 0.12s ease;
+}
+
+.unhide svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.unhide:hover {
+  background: var(--on);
+  color: var(--on-fg);
+}
+
+.unhide:active,
+.show-all:active {
+  transform: scale(0.95);
+}
+
+.show-all {
+  display: block;
+  margin: 4px 0 0 auto;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    background 0.15s,
+    transform 0.12s ease;
+}
+
+.show-all:hover {
+  color: var(--text);
+  background: var(--card-hover);
 }
 
 /* ---- Stats ----------------------------------------------------------- */

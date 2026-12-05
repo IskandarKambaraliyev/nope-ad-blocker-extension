@@ -97,6 +97,27 @@
     if (!el.isConnected) (document.head || root).appendChild(el);
   }
 
+  // The custom selectors in force, to tell which ones were just removed.
+  let customShown = [];
+
+  /**
+   * Brings back what the visitor un-hid (from the popup or Settings), fading it in: elements
+   * of removed selectors, and ones the picker hid inline on this page (marked by it).
+   */
+  function reveal(before, after) {
+    const back = new Set();
+    for (const el of document.querySelectorAll('[data-nope-picked]')) {
+      if (after.includes(el.dataset.nopePicked)) continue;
+      el.style.removeProperty('display');
+      delete el.dataset.nopePicked;
+      back.add(el);
+    }
+    for (const sel of before) {
+      if (!after.includes(sel) && validSelector(sel)) document.querySelectorAll(sel).forEach((el) => back.add(el));
+    }
+    for (const el of back) el.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
+  }
+
   async function refresh() {
     const gen = ++generation;
     let local;
@@ -121,7 +142,10 @@
       [ATTR_COOKIES_OFF]: !cosmetic.cookies,
     };
     applyAttributes();
-    setStyle('custom', off ? [] : (local.customRules || {})[frameHost] || []);
+    const custom = off ? [] : (local.customRules || {})[frameHost] || [];
+    setStyle('custom', custom);
+    reveal(customShown, custom);
+    customShown = custom;
     setStyle('siteAds', off || !cosmetic.generic || !site ? [] : site.ads);
     setStyle('siteCookies', off || !cosmetic.cookies || !site ? [] : site.cookies);
   }
