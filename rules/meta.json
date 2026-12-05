@@ -1,14 +1,14 @@
 {
-  "builtAt": "2026-12-04T13:01:07.334Z",
+  "builtAt": "2026-12-05T04:49:55.098Z",
   "rulesets": {
     "ads": {
-      "rules": 9747,
-      "filters": 107922,
+      "rules": 9749,
+      "filters": 107924,
       "sources": [
         {
           "title": "Nope",
           "version": null,
-          "filters": 125
+          "filters": 127
         },
         {
           "title": "EasyList",

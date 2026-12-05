@@ -41,7 +41,8 @@ const TITLES = {
 const STATS_ALARM = 'nope-stats';
 // Chrome allows 20 getMatchedRules calls per 10 minutes. The 2-minute alarm
 // needs 5 of them; UI-triggered refreshes may use the rest but stop early so
-// they can never starve the alarm (matches are only kept for ~5 minutes).
+// they can never starve the alarm (matches are only kept for ~5 minutes). The
+// alarm runs only while pages are being browsed (armStatsAlarm).
 const QUOTA_ALARM = 18;
 const QUOTA_UI = 12;
 const MENU_HIDE_ELEMENT = 'nope-hide-element';
@@ -177,6 +178,7 @@ async function refreshAllActions() {
 // Chrome clears per-tab icon/title on every navigation, so re-apply them.
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   if (info.status || info.url) refreshAction(tabId, tab.url);
+  if (info.status === 'loading') armStatsAlarm().catch(() => {});
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
@@ -402,22 +404,31 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 // ---------------------------------------------------------------------------
-// Site-specific element hiding (compiled from the lists into rules/cosmetic.json)
+// Site-specific element hiding (compiled from the lists into rules/cosmetic/)
 // ---------------------------------------------------------------------------
 
-let cosmeticIndex = null;
-function getCosmeticIndex() {
-  cosmeticIndex ??= fetch(chrome.runtime.getURL('rules/cosmetic.json'))
-    .then((r) => r.json())
-    .then((data) => ({
-      selectors: data.selectors,
-      cookies: data.cookies,
-      hosts: new Map(Object.entries(data.hosts)),
-      except: new Map(Object.entries(data.except)),
-      generichide: new Set(data.generichide),
-      elemhide: new Set(data.elemhide),
-    }));
-  return cosmeticIndex;
+// The index is split into buckets of sites, so a service worker that has just started reads
+// only the slice for the page's site. Must match scripts/build-rules.mjs.
+const COSMETIC_BUCKETS = 128;
+function siteBucket(key) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0) % COSMETIC_BUCKETS;
+}
+
+/** One file of rules/cosmetic/, read once while the service worker lives. */
+const cosmeticFiles = new Map();
+function cosmeticFile(name) {
+  let file = cosmeticFiles.get(name);
+  if (!file) {
+    file = fetch(chrome.runtime.getURL(`rules/cosmetic/${name}.json`)).then((r) => r.json());
+    file.catch(() => cosmeticFiles.delete(name));
+    cosmeticFiles.set(name, file);
+  }
+  return file;
 }
 
 /** The host, its parent domains, and their "name.*" forms, the ways filter lists name sites. */
@@ -435,21 +446,28 @@ function hostKeys(hostname) {
 }
 
 async function cosmeticsFor(hostname) {
-  const index = await getCosmeticIndex();
   const keys = hostKeys(hostname);
-  if (keys.some((k) => index.elemhide.has(k))) return { ads: [], cookies: [], generichide: true };
-  const hide = new Set(index.hosts.get('*'));
+  const all = await cosmeticFile('all');
+  if (keys.some((k) => all.elemhide.includes(k))) return { ads: [], cookies: [], generichide: true };
+  const files = new Map();
+  await Promise.all(
+    [...new Set(keys.map(siteBucket))].map(async (n) => files.set(n, await cosmeticFile(n))),
+  );
+  const ads = new Set(all.hide);
+  const cookies = new Set(all.cookies);
   const unhide = new Set();
   for (const key of keys) {
-    for (const id of index.hosts.get(key) ?? []) hide.add(id);
-    for (const id of index.except.get(key) ?? []) unhide.add(id);
+    const file = files.get(siteBucket(key));
+    const [hide = [], hideCookies = []] = file.h[key] ?? [];
+    for (const sel of hide) ads.add(sel);
+    for (const sel of hideCookies) cookies.add(sel);
+    for (const sel of file.x[key] ?? []) unhide.add(sel);
   }
-  const ads = [];
-  const cookies = [];
-  for (const id of hide) {
-    if (!unhide.has(id)) (index.cookies[id] === '1' ? cookies : ads).push(index.selectors[id]);
-  }
-  return { ads, cookies, generichide: keys.some((k) => index.generichide.has(k)) };
+  return {
+    ads: [...ads].filter((sel) => !unhide.has(sel)),
+    cookies: [...cookies].filter((sel) => !unhide.has(sel)),
+    generichide: keys.some((k) => all.generichide.includes(k)),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -483,7 +501,7 @@ async function doPollStats(quota) {
   lastPollAt = now;
   const { gmrCalls = [] } = await chrome.storage.session.get('gmrCalls');
   const recent = gmrCalls.filter((t) => now - t < 10 * 60_000);
-  if (recent.length >= quota) return;
+  if (recent.length >= quota) return undefined;
   await chrome.storage.session.set({ gmrCalls: [...recent, now] });
 
   const stored = (await chrome.storage.local.get('stats')).stats || emptyStats();
@@ -491,7 +509,7 @@ async function doPollStats(quota) {
   try {
     result = await chrome.declarativeNetRequest.getMatchedRules({ minTimeStamp: stored.lastTs || 0 });
   } catch {
-    return; // quota or transient error — try again next tick
+    return undefined; // quota or transient error — try again next tick
   }
   const labels = await getLabels().catch(() => ({}));
   const stats = { ...emptyStats(), ...stored, byList: { ...stored.byList }, byDomain: { ...stored.byDomain } };
@@ -508,10 +526,30 @@ async function doPollStats(quota) {
   }
   stats.lastTs = maxTs;
   await chrome.storage.local.set({ stats });
+  return stats.total - (stored.total || 0);
+}
+
+// The alarm only runs while something is being blocked. When a poll finds nothing new, it
+// switches itself off, so an idle browser never wakes Nope; the next page load turns it back
+// on (armStatsAlarm, from tabs.onUpdated).
+let statsArmed = false;
+async function armStatsAlarm() {
+  if (statsArmed) return;
+  statsArmed = true;
+  const alarm = await chrome.alarms.get(STATS_ALARM);
+  if (alarm?.periodInMinutes !== 2) await chrome.alarms.create(STATS_ALARM, { periodInMinutes: 2 });
+}
+
+async function statsTick() {
+  const counted = await pollStats({ fromAlarm: true });
+  if (counted === 0) {
+    statsArmed = false;
+    await chrome.alarms.clear(STATS_ALARM);
+  }
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === STATS_ALARM) pollStats({ fromAlarm: true });
+  if (alarm.name === STATS_ALARM) statsTick();
 });
 
 // ---------------------------------------------------------------------------
@@ -543,8 +581,7 @@ async function init() {
   await chrome.action.setBadgeBackgroundColor({ color: '#18181b' });
   await chrome.action.setBadgeTextColor?.({ color: '#ffffff' });
   await refreshAllActions();
-  const alarm = await chrome.alarms.get(STATS_ALARM);
-  if (alarm?.periodInMinutes !== 2) await chrome.alarms.create(STATS_ALARM, { periodInMinutes: 2 });
+  await armStatsAlarm();
 }
 
 /**

@@ -149,3 +149,7 @@
 ||adhigh.net^
 ||relap.io^
 ||adwile.com^
+! IA.BOX (Uzbekistan): in-article video ads through a self-hosted VideoNow player. ia.box
+! serves the VAST, dsp-ui.uz the player scripts and the video files.
+||ia.box^
+||dsp-ui.uz^

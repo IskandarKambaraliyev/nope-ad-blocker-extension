@@ -38,7 +38,7 @@ Nope combines its own hand-picked lists with the community lists most ad blocker
 | `annoyances` | Nope's `filters/annoyances.txt` | Settings → Annoyances |
 | `cookies` | [EasyList Cookie List](https://easylist.to/) | Settings → Hide cookie banners |
 
-`scripts/build-rules.mjs` compiles roughly 190,000 filters into about 21,000 declarativeNetRequest rules (Chrome guarantees an extension 30,000). Plain `||domain^` filters with the same options are merged into a few large rules, which is how they fit. It also compiles the lists' element-hiding filters: generic ones into `content/generic.css`, site-specific ones into `rules/cosmetic.json`. The build prints what it compiled and what it had to skip.
+`scripts/build-rules.mjs` compiles roughly 190,000 filters into about 21,000 declarativeNetRequest rules (Chrome guarantees an extension 30,000). Plain `||domain^` filters with the same options are merged into a few large rules, which is how they fit. It also compiles the lists' element-hiding filters: generic ones into `content/generic.css`, site-specific ones into `rules/cosmetic/` (128 files by site, so the service worker reads only the slice a page needs). The build prints what it compiled and what it had to skip.
 
 Chrome's engine cannot express some filters, so they are skipped: regular-expression filters, `$popup`, `$csp`, `$removeparam`, scriptlets (`##+js`) and procedural element hiding (`:has-text()` and the like). The generic part of the Cookie List (about 15,000 selectors) is also left out to keep pages light; Nope's own `content/cosmetic.css` covers the big consent tools, and the list's network rules and site-specific rules still apply.
 
@@ -58,7 +58,7 @@ Then test, raise the version in `manifest.json`, and publish. The lists stay und
 - **Pause this tab**: a session-scoped `allow` rule limited to that tab id (priority 100, above every list rule).
 - **Allow this site**: one dynamic `allowAllRequests` rule listing every allowed domain.
 - **Master switch**: enables or disables the static rulesets.
-- **Page cleanup**: `content/cosmetic.css` (Nope's own, every frame) and `content/generic.css` (the lists' generic filters, top-level pages) are injected before the page renders, so ads don't flash. Each rule is gated on an attribute of `<html>` that `content/cosmetic.js` sets from the shared state, which lets pause/allow/off take effect instantly without a reload. Each top-level page also asks the service worker for its site's filters from `rules/cosmetic.json` (matched on the host, its parent domains and `name.*` forms, minus the lists' `#@#` exceptions) and injects them.
+- **Page cleanup**: `content/cosmetic.css` (Nope's own, every frame) and `content/generic.css` (the lists' generic filters, top-level pages) are injected before the page renders, so ads don't flash. Each rule is gated on an attribute of `<html>` that `content/cosmetic.js` sets from the shared state, which lets pause/allow/off take effect instantly without a reload. Each top-level page also asks the service worker for its site's filters from `rules/cosmetic/` (matched on the host, its parent domains and `name.*` forms, minus the lists' `#@#` exceptions) and injects them.
 - **Statistics** come from `declarativeNetRequest.getMatchedRules`, polled every 2 minutes within Chrome's rate limit (20 calls per 10 minutes).
 - Nope's own domain rules apply only to **third-party** requests. That way ad and analytics companies' own dashboards (Hotjar, Mixpanel and so on) still work when you visit them directly. The community lists keep their own options.
 
