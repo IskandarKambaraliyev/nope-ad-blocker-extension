@@ -1,0 +1,38 @@
+# Nope — notes for agents
+
+Nope is a Manifest V3 ad blocker for Chrome. The website (landing page, privacy policy, release
+notes) lives in a separate repository: `~/Desktop/react/nope-ad-blocker-landing`, with its own
+`AGENTS.md`.
+
+## Versions and release notes
+
+- **Never raise the version on your own.** The version lives in `manifest.json` and
+  `package.json` (keep them equal). When a change is worth a release, say so and suggest the
+  next version number, then wait for the owner's yes. Do not bump it as part of a fix or a
+  feature.
+- **A bump and its release notes go together.** After the owner approves a new version, add
+  its entry to the website's release notes in the same piece of work:
+  `src/content/releases.ts` in the landing repository, shown at `nope.stiv.uz/whats-new`.
+  Deploy the site the way its `AGENTS.md` says.
+- **Write release notes like the existing ones.** A short title, then a few highlights, each
+  a bold name and one plain sentence about what a person notices or can now do. No file names,
+  internals, jargon or numbers nobody asked for. Fixes are described by their effect.
+- **What's new tab.** Add a version to `ANNOUNCED_VERSIONS` in `lib/shared.js` only when its
+  release brings something worth opening a tab for after the update, and only once its notes
+  are live on the site. Small updates (new filter lists, fixes) stay quiet.
+
+### Where the store stands (December 5, 2026)
+
+- 1.0.0 is in Chrome Web Store review.
+- 1.0.1 is the next upload. Leave it as it is: do not change its version number or its
+  release notes. Later work waits for the owner to decide on a new version.
+
+## Working on the extension
+
+- `npm run build` compiles the filter lists (`filters/`) into `rules/` and
+  `content/generic.css`; `npm run package` builds `dist/nope.zip` for the store.
+- Keep the extension light: everything in `content/` runs on every page, and the service
+  worker starts cold often. Measure before and after a change that adds work there.
+- Short, visitor-started animations use the shared helpers in `lib/` (`motion.js`,
+  `springs.js`, `switch.js`), which are ports of the owner's ui project
+  (`~/Desktop/react/ui`).
