@@ -24,8 +24,10 @@ notes) lives in a separate repository: `~/Desktop/react/nope-ad-blocker-landing`
 ### Where the store stands (December 5, 2026)
 
 - 1.0.0 is in Chrome Web Store review.
-- 1.0.1 is the next upload. Leave it as it is: do not change its version number or its
-  release notes. Later work waits for the owner to decide on a new version.
+- 1.0.1 is the next upload, and its release notes are final (the owner had the popup's
+  unhide list, the IA.BOX blocking and the lighter page loads added to them). Leave it as it
+  is: do not change its version number or its notes. Later work waits for the owner to decide
+  on a new version.
 
 ## Working on the extension
 
