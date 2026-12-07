@@ -5,25 +5,20 @@
 <title>Example News — How cities are rethinking the morning commute</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; background: #fff; color: #1d1d1f; font: 16px/1.65 Georgia, 'Times New Roman', serif; }
-  .ui { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; }
+  body { margin: 0; background: #fff; color: #1d1d1f; font: 16px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; -webkit-font-smoothing: antialiased; }
   header.masthead { border-bottom: 1px solid #e6e6e9; }
   .bar { max-width: 1040px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; }
-  .logo { font: 800 26px/1 Georgia, serif; letter-spacing: -0.02em; }
+  .logo { font-size: 25px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; }
   .logo span { color: #c2410c; }
   nav { display: flex; gap: 22px; font-size: 13px; font-weight: 600; color: #55555c; }
   .sub { padding: 8px 14px; border-radius: 999px; background: #1d1d1f; color: #fff; font-size: 12.5px; font-weight: 600; }
   main { max-width: 1040px; margin: 0 auto; padding: 22px 28px 60px; display: grid; grid-template-columns: 1fr 300px; gap: 44px; }
   .kicker { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #c2410c; }
-  h1 { font-size: 40px; line-height: 1.12; letter-spacing: -0.02em; margin: 8px 0 12px; }
-  .dek { font-size: 19px; color: #4a4a50; margin: 0 0 14px; }
+  h1 { font-size: 40px; font-weight: 800; line-height: 1.08; letter-spacing: -0.035em; margin: 8px 0 12px; }
+  .dek { font-size: 19px; line-height: 1.45; letter-spacing: -0.01em; color: #4a4a50; margin: 0 0 14px; }
   .byline { font-size: 13px; color: #6b6b73; margin-bottom: 18px; }
-  .hero { height: 250px; border-radius: 10px; margin-bottom: 20px;
-    background: radial-gradient(120% 90% at 20% 10%, #fde7c8 0%, transparent 55%),
-                radial-gradient(90% 90% at 90% 80%, #c7d7f5 0%, transparent 60%),
-                linear-gradient(135deg, #f3d9b1, #9db5e0); position: relative; overflow: hidden; }
-  .hero::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: 26%; height: 4px; background: rgba(255,255,255,.7); border-radius: 2px;
-    box-shadow: 0 26px 0 rgba(255,255,255,.45), 0 52px 0 rgba(255,255,255,.3); }
+  .hero { height: 250px; border-radius: 10px; margin-bottom: 20px; overflow: hidden; }
+  .hero svg { display: block; width: 100%; height: 100%; }
   p { margin: 0 0 16px; }
   aside { display: flex; flex-direction: column; gap: 18px; }
   .box { border: 1px solid #e6e6e9; border-radius: 10px; padding: 16px; }
@@ -31,7 +26,7 @@
   .box ol { margin: 0; padding-left: 18px; font-size: 14.5px; line-height: 1.45; }
   .box li { margin-bottom: 10px; }
   .newsletter-promo { background: #f6f4ef; border: 0; }
-  .newsletter-promo strong { display: block; font: 700 17px/1.3 Georgia, serif; margin-bottom: 6px; }
+  .newsletter-promo strong { display: block; font-size: 17px; line-height: 1.3; letter-spacing: -0.015em; margin-bottom: 6px; }
   .newsletter-promo p { font-size: 13.5px; color: #55555c; margin-bottom: 12px; }
   .newsletter-promo .btn { display: inline-block; padding: 8px 14px; border-radius: 8px; background: #c2410c; color: #fff; font-size: 13px; font-weight: 600; }
 
@@ -44,8 +39,8 @@
   .leader .cta { font-size: 15px; background: #111; padding: 10px 18px; border-radius: 999px; text-shadow: none; }
   ins.adsbygoogle { display: block; width: 300px; height: 250px; border-radius: 8px; text-decoration: none;
     background: linear-gradient(160deg, #00c2ff, #6a00ff); color: #fff; padding: 22px; }
-  ins.adsbygoogle b { display: block; font-size: 30px; line-height: 1.05; margin: 18px 0 10px; }
-  ins.adsbygoogle span.btn { display: inline-block; margin-top: 14px; background: #ffe600; color: #111; font-weight: 800; padding: 9px 16px; border-radius: 6px; }
+  ins.adsbygoogle b { display: block; font-size: 27px; line-height: 1.05; letter-spacing: -0.02em; margin: 8px 0; }
+  ins.adsbygoogle span.btn { display: inline-block; margin-top: 12px; background: #ffe600; color: #111; font-weight: 800; padding: 9px 16px; border-radius: 6px; }
   #taboola-below-article { margin-top: 10px; border-top: 1px solid #e6e6e9; padding-top: 16px; }
   #taboola-below-article h4 { margin: 0 0 12px; font: 700 13px/1 -apple-system, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #6b6b73; }
   .tb-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
@@ -64,7 +59,7 @@
 </style>
 </head>
 <body>
-  <header class="masthead ui">
+  <header class="masthead">
     <div class="bar">
       <div class="logo">Example<span>.</span>News</div>
       <nav><span>World</span><span>Cities</span><span>Climate</span><span>Tech</span><span>Culture</span></nav>
@@ -76,12 +71,12 @@
 
   <main>
     <article>
-      <div class="kicker ui">Cities</div>
+      <div class="kicker">Cities</div>
       <h1>How cities are rethinking the morning commute</h1>
       <p class="dek">From four-day office weeks to car-free school streets, local planners are quietly redrawing rush hour.</p>
-      <div class="byline ui">By Sam Okafor · 6 min read</div>
-      <div class="hero"></div>
-      <p>For decades, the morning commute was treated as a fixed cost of city life: a stretch of time you endured, priced into rents and lost to traffic. That assumption is starting to crack.</p>
+      <div class="byline">By Sam Okafor · 6 min read</div>
+      <div class="hero"><svg aria-hidden="true" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#8fa9d2"/><stop offset=".42" stop-color="#d9c8d0"/><stop offset=".72" stop-color="#fbd9b5"/></linearGradient><linearGradient id="haze" x2="0" y2="1"><stop stop-color="#fde3cb" stop-opacity="0"/><stop offset="1" stop-color="#fde3cb"/></linearGradient><radialGradient id="glow"><stop stop-color="#fff1d8" stop-opacity=".9"/><stop offset=".2" stop-color="#ffe9c8" stop-opacity=".55"/><stop offset=".5" stop-color="#ffe4c0" stop-opacity=".2"/><stop offset="1" stop-color="#ffe0b5" stop-opacity="0"/></radialGradient></defs><rect width="1200" height="520" fill="url(#sky)"/><circle cx="800" cy="262" r="430" fill="url(#glow)"/><circle cx="800" cy="262" r="38" fill="#fff8ea"/><path d="M-20 520V270H6V228H34V268H77V300H90V284H113V275H143V274H198V243H231V267H276V236H312V275H324V259H345V288H353V274H358V240H359V274H363V288H371V288H415V292H433V278H443V244H446V278H456V292H474V261H483V245H500V280H559V233H577V217H612V235H672V255H706V232H765V290H821V261H879V229H922V210H980V265H1033V305H1043V289H1061V277H1091V268H1129V286H1168V220H1213V227H1234V211H1272V520Z" fill="#e9cdbd" opacity="0.75"/><rect y="220" width="1200" height="300" fill="url(#haze)" opacity="0.5"/><path d="M-20 520V297H-4V283H5V249H7V283H17V297H33V268H88V307H104V293H113V259H115V293H124V307H140V203H193V193H229V218H270V270H336V319H349V303H375V309H398V293H440V212H483V305H513V306H532V290H566V263H579V249H586V215H588V249H596V263H608V230H658V269H714V268H755V289H803V302H854V269H916V227H955V259H989V281H1000V267H1007V233H1009V267H1016V281H1027V315H1043V299H1073V235H1136V295H1177V241H1244V520Z" fill="#d3b3b4" opacity="0.8"/><rect y="255" width="1200" height="265" fill="url(#haze)" opacity="0.41000000000000003"/><path d="M-20 520V297H35V361H60V345H106V361H132V345H179V279H238V215H260V201H274V167H277V201H291V215H314V338H360V211H381V195H418V337H476V197H540V318H551V304H558V270H560V304H567V318H578V343H654V229H724V351H739V337H749V303H751V337H760V351H776V340H843V290H861V274H894V303H905V289H911V255H913V289H919V303H930V248H1004V270H1019V254H1048V276H1062V260H1087V320H1140V343H1184V199H1257V520Z" fill="#a793ad" opacity="0.85"/><rect y="295" width="1200" height="225" fill="url(#haze)" opacity="0.32"/><path d="M-20 520V287H77V357H122V264H190V412H207V398H218V364H220V398H231V412H248V371H344V276H394V304H418V288H463V416H484V400H521V332H575V322H638V380H733V270H819V309H908V285H964V363H1036V377H1054V361H1089V335H1181V327H1231V520Z" fill="#6f6b92" opacity="0.92"/><path d="M-9 311h5v7h-5zM47 311h5v7h-5zM-9 328h5v7h-5zM33 328h5v7h-5zM61 328h5v7h-5zM19 379h5v7h-5zM47 379h5v7h-5zM5 396h5v7h-5zM-9 413h5v7h-5zM102 381h5v7h-5zM88 415h5v7h-5zM133 305h5v7h-5zM147 373h5v7h-5zM175 407h5v7h-5zM161 424h5v7h-5zM273 412h5v7h-5zM329 412h5v7h-5zM355 334h5v7h-5zM355 402h5v7h-5zM355 436h5v7h-5zM405 312h5v7h-5zM405 346h5v7h-5zM405 363h5v7h-5zM447 363h5v7h-5zM419 380h5v7h-5zM419 431h5v7h-5zM474 424h5v7h-5zM532 373h5v7h-5zM546 373h5v7h-5zM546 424h5v7h-5zM586 346h5v7h-5zM586 380h5v7h-5zM586 397h5v7h-5zM586 414h5v7h-5zM600 414h5v7h-5zM614 431h5v7h-5zM705 404h5v7h-5zM663 421h5v7h-5zM677 438h5v7h-5zM786 362h5v7h-5zM772 379h5v7h-5zM744 396h5v7h-5zM800 396h5v7h-5zM786 413h5v7h-5zM758 430h5v7h-5zM872 350h5v7h-5zM858 384h5v7h-5zM872 384h5v7h-5zM858 401h5v7h-5zM886 435h5v7h-5zM933 326h5v7h-5zM919 377h5v7h-5zM947 411h5v7h-5zM947 428h5v7h-5zM1003 404h5v7h-5zM1003 421h5v7h-5zM1047 385h5v7h-5zM1047 436h5v7h-5zM1142 359h5v7h-5zM1142 376h5v7h-5zM1156 376h5v7h-5zM1206 419h5v7h-5z" fill="#ffd9a0" opacity="0.4"/><rect y="340" width="1200" height="180" fill="url(#haze)" opacity="0.22999999999999998"/><path d="M-20 520V392H10V376H67V452H140V441H233V390H356V458H384V442H437V367H509V448H554V432H638V434H746V456H771V440H817V366H924V435H958V419H1023V438H1098V442H1178V462H1205V446H1254V520Z" fill="#3b3f63" opacity="1"/><path d="M33 417h5v7h-5zM-9 451h5v7h-5zM-9 485h5v7h-5zM165 465h5v7h-5zM151 482h5v7h-5zM328 431h5v7h-5zM314 465h5v7h-5zM272 499h5v7h-5zM286 499h5v7h-5zM314 499h5v7h-5zM342 499h5v7h-5zM381 483h5v7h-5zM490 391h5v7h-5zM448 408h5v7h-5zM476 425h5v7h-5zM462 442h5v7h-5zM476 442h5v7h-5zM476 476h5v7h-5zM462 510h5v7h-5zM490 510h5v7h-5zM576 456h5v7h-5zM562 473h5v7h-5zM604 490h5v7h-5zM618 507h5v7h-5zM691 475h5v7h-5zM719 509h5v7h-5zM898 407h5v7h-5zM828 424h5v7h-5zM898 424h5v7h-5zM870 441h5v7h-5zM856 492h5v7h-5zM870 509h5v7h-5zM884 509h5v7h-5zM977 460h5v7h-5zM991 460h5v7h-5zM1005 494h5v7h-5zM1048 479h5v7h-5zM1048 496h5v7h-5zM1137 466h5v7h-5zM1151 466h5v7h-5zM1109 483h5v7h-5zM1123 483h5v7h-5zM1137 500h5v7h-5z" fill="#ffd9a0" opacity="0.75"/></svg></div>
+      <p>For decades, the morning commute was treated as a fixed cost of city life, priced into rents and lost to traffic. That assumption is starting to crack.</p>
       <p>Across mid-sized cities, transport departments are piloting changes that would have seemed radical a few years ago. Some have staggered school start times to flatten the peak. Others have turned residential streets into pedestrian zones for an hour each morning.</p>
       <div id="taboola-below-article" class="ad">
         <h4>Around the web</h4>
@@ -94,7 +89,7 @@
       <p>The early results are encouraging. Where schedules have spread out, buses run fuller across the morning instead of overflowing for forty minutes and idling the rest of the day.</p>
     </article>
 
-    <aside class="ui">
+    <aside>
       <ins class="adsbygoogle ad" data-ad-client="ca-pub-0000000000000000"><span class="chip">Ad</span>
         <small>LIMITED OFFER</small><b>Win the new phone everyone wants</b>Only 3 left. Claim yours today.<br /><span class="btn">CLAIM NOW</span>
       </ins>
@@ -106,9 +101,9 @@
       <div class="box">
         <h3>Most read</h3>
         <ol>
-          <li>The quiet return of the neighbourhood bakery</li>
-          <li>What a four-day week did to one town's traffic</li>
-          <li>Inside the race to cool city rooftops</li>
+          <li>The corner bakery is back</li>
+          <li>A four-day week, one year on</li>
+          <li>The race to cool city roofs</li>
         </ol>
       </div>
     </aside>

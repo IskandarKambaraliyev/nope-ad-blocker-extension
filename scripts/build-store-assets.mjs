@@ -4,17 +4,17 @@
 //   store/promo-marquee-1400x560.jpg
 //
 // It loads the real extension into Chromium, opens a demo news page
-// (scripts/store-assets/demo-article.html, served as news.example.com),
-// captures the popup, page, picker and settings in each state, then lays the
-// captures out on branded canvases.
+// (scripts/store-assets/demo-article.html, served as news.example.com) and captures the
+// popup, page, picker and settings. Each screenshot then shows one thing: a short headline
+// over a single large piece of the real interface, on a quiet background. Only the
+// backgrounds, the headlines and the browser frames are drawn here.
 //
 // Needs Playwright:  npm i -D playwright && npx playwright install chromium
 // Usage:             node scripts/build-store-assets.mjs
 
 import http from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
-import { readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -22,10 +22,12 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'store');
 const DEMO_HOST = 'news.example.com';
-const SHORTCUT = 'Alt+Shift+B';
+const PAGE = { width: 1040, height: 660 };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const png = (buf) => `data:image/png;base64,${buf.toString('base64')}`;
 
 // ---------------------------------------------------------------------------
-// 1. Capture the real UI
+// 1. Capture the real interface
 // ---------------------------------------------------------------------------
 
 const demoHtml = await readFile(path.join(ROOT, 'scripts/store-assets/demo-article.html'));
@@ -36,21 +38,18 @@ const server = http.createServer((_req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const DEMO_URL = `http://${DEMO_HOST}:${server.address().port}/`;
 
-// deviceScaleFactor 2: every capture is HiDPI, so it stays sharp when the
-// layouts below scale it down.
+// Captured at 3×, because the layouts enlarge parts of the interface.
 const ctx = await chromium.launchPersistentContext('', {
   channel: 'chromium',
   headless: true,
-  deviceScaleFactor: 2,
-  viewport: { width: 1100, height: 700 },
+  deviceScaleFactor: 3,
+  viewport: PAGE,
   args: [
     `--disable-extensions-except=${ROOT}`,
     `--load-extension=${ROOT}`,
     `--host-resolver-rules=MAP ${DEMO_HOST} 127.0.0.1`,
   ],
 });
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
 let [sw] = ctx.serviceWorkers();
 sw ??= await ctx.waitForEvent('serviceworker');
 const extId = sw.url().split('/')[2];
@@ -64,10 +63,6 @@ const act = async (type, payload = {}) => {
   return res.data;
 };
 
-const png = (buf) => `data:image/png;base64,${buf.toString('base64')}`;
-const shots = {};
-
-// Demo page, protected.
 const page = await ctx.newPage();
 await page.goto(DEMO_URL);
 await wait(1500);
@@ -75,284 +70,215 @@ const tabId = await ctl.evaluate(
   async (u) => (await chrome.tabs.query({})).find((t) => t.url?.startsWith(u))?.id,
   DEMO_URL,
 );
-const badgeCount = await ctl.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId);
+const badge = await ctl.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId);
 
-// Demo settings and lifetime stats, so the screens look lived-in.
-await act('setSiteAllowed', { host: 'example.org', allowed: true });
-await act('setSiteAllowed', { host: 'shop.example.net', allowed: true });
-await act('addCustomRule', { host: DEMO_HOST, selector: '#promo-strip' });
-await act('addCustomRule', { host: DEMO_HOST, selector: '.newsletter-popup' });
-await ctl.evaluate(() =>
-  chrome.storage.local.set({
-    stats: {
-      total: 24318,
-      byList: { ads: 15902, trackers: 7744, annoyances: 672 },
-      byDomain: {
-        'doubleclick.net': 6120,
-        'googlesyndication.com': 3410,
-        'google-analytics.com': 2870,
-        'googletagmanager.com': 2215,
-        'facebook.com': 1460,
-        'adnxs.com': 1122,
-        'criteo.com': 905,
-        'taboola.com': 760,
+// Demo statistics, so the screens look lived-in.
+const setDemoStats = () =>
+  ctl.evaluate(() =>
+    chrome.storage.local.set({
+      stats: {
+        total: 24318,
+        byList: { ads: 15902, trackers: 7744, annoyances: 672 },
+        byDomain: {
+          'doubleclick.net': 6120,
+          'googlesyndication.com': 3410,
+          'google-analytics.com': 2870,
+          'googletagmanager.com': 2215,
+          'facebook.com': 1460,
+          'adnxs.com': 1122,
+          'criteo.com': 905,
+          'taboola.com': 760,
+        },
+        since: Date.now() - 46 * 86400000,
+        lastTs: Date.now(),
       },
-      since: Date.now() - 46 * 86400000,
-      lastTs: Date.now(),
-    },
-  }),
-);
+    }),
+  );
+await setDemoStats();
 
 /** The popup, bound to the demo tab (a real popup can't be opened headless). */
-async function popupShot({ dark = false } = {}) {
+async function popupShot() {
   const p = await ctx.newPage();
   await p.setViewportSize({ width: 340, height: 900 });
   await p.addInitScript((id) => {
     const query = chrome.tabs.query.bind(chrome.tabs);
     chrome.tabs.query = async (info) => (info && info.active ? [await chrome.tabs.get(id)] : query(info));
   }, tabId);
-  if (dark) await p.emulateMedia({ colorScheme: 'dark' });
   await p.goto(`chrome-extension://${extId}/popup/popup.html`);
-  await wait(1300);
-  const buf = await p.locator('.app').screenshot();
+  await wait(1400);
+  const el = p.locator('.app');
+  const { width, height } = await el.boundingBox();
+  const shot = { src: png(await el.screenshot()), w: width, h: height };
   await p.close();
-  return png(buf);
+  return shot;
 }
 
-shots.pageActive = png(await page.screenshot());
-shots.popupLight = await popupShot();
-shots.popupDark = await popupShot({ dark: true });
+const shots = { popup: await popupShot() };
+shots.clean = png(await page.screenshot());
 
-// Element picker, locked on the newsletter box.
+// The picker, with the newsletter box chosen.
+await page.setViewportSize({ width: 1040, height: 480 });
+await wait(400);
 await act('startPicker', { tabId });
 await wait(400);
 const box = await page.locator('.newsletter-promo').boundingBox();
 await page.mouse.move(box.x + 6, box.y + 6);
 await page.mouse.click(box.x + 6, box.y + 6);
-await wait(400);
+await wait(900);
 shots.picker = png(await page.screenshot());
 await page.keyboard.press('Escape');
+await page.setViewportSize(PAGE);
 
-// Settings page, dark.
 const opts = await ctx.newPage();
 await opts.emulateMedia({ colorScheme: 'dark' });
+await opts.setViewportSize({ width: 900, height: 640 });
 await opts.goto(`chrome-extension://${extId}/options/options.html`);
-await wait(1200);
-shots.optionsDark = png(await opts.screenshot());
+await wait(1800);
+shots.settings = png(await opts.screenshot());
 await opts.close();
 
-// Paused tab: ads come back. (?quiet: the page sends no real ad requests.)
+// Paused: the ads come back. (?quiet: the page sends no real ad requests.)
 await act('setTabPaused', { tabId, paused: true });
 await page.goto(DEMO_URL + '?quiet');
 await wait(1200);
-shots.pageBefore = png(await page.screenshot());
-shots.popupPaused = await popupShot();
+shots.ads = png(await page.screenshot());
+shots.paused = await popupShot();
 await act('setTabPaused', { tabId, paused: false });
 
-const iconOn = png(await readFile(path.join(ROOT, 'icons/icon-32.png')));
+// For the marquee: a wider page, and a popup that lists hidden elements.
+await act('addCustomRule', { host: DEMO_HOST, selector: '#promo-strip' });
+await act('addCustomRule', { host: DEMO_HOST, selector: '.newsletter-popup' });
+await page.setViewportSize({ width: 1100, height: 700 });
+await page.goto(DEMO_URL);
+await wait(1500);
+shots.marqueePage = png(await page.screenshot());
+await setDemoStats(); // the page was loaded again, and its blocks counted
+shots.marqueePopup = await popupShot();
+
+const iconOn = png(await readFile(path.join(ROOT, 'icons/icon-48.png')));
 const iconOff = png(await readFile(path.join(ROOT, 'icons/off-32.png')));
 
 // ---------------------------------------------------------------------------
-// 2. Lay out the store images
+// 2. Screenshots
 // ---------------------------------------------------------------------------
-
-const MARK = (inverted) => `
-  <svg class="mark" viewBox="0 0 128 128"><defs><linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
-  <stop offset="0" stop-color="#2d2c35"/><stop offset="1" stop-color="#0c0c10"/></linearGradient></defs>
-  <rect x="9" y="9" width="110" height="110" rx="32" fill="${inverted ? '#f4f4f5' : 'url(#ink)'}"/>
-  <path d="m45 45 38 38m0-38L45 83" stroke="${inverted ? '#111113' : '#fff'}" stroke-width="16" stroke-linecap="round" fill="none"/></svg>`;
 
 const CSS = `
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased; }
-  .light { color: #111113; background: radial-gradient(900px 560px at 88% 8%, #ffffff 0%, rgba(255,255,255,0) 70%), #e9e9ec; }
-  .dark { color: #f4f4f5; background: radial-gradient(900px 600px at 82% 6%, #2a2931 0%, rgba(42,41,49,0) 65%), #0b0b0e; }
-  .text { position: absolute; }
-  .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 26px; }
-  .brand .mark { width: 32px; height: 32px; }
-  h1 { font-size: 52px; line-height: 1.05; font-weight: 800; letter-spacing: -0.035em; }
-  .sub { margin-top: 18px; font-size: 19px; line-height: 1.5; color: #55555d; }
-  .dark .sub { color: #a1a1aa; }
-  ul { list-style: none; margin-top: 26px; display: flex; flex-direction: column; gap: 12px; }
-  li { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; }
-  li::before { content: ''; flex: none; width: 20px; height: 20px; border-radius: 6px; background: #111113 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 10.5 2.6 2.6L14 7.5' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat; }
-  .window { position: absolute; border-radius: 14px; overflow: hidden; background: #fff;
-    box-shadow: 0 40px 90px -30px rgba(17,17,19,.45), 0 0 0 1px rgba(17,17,19,.08); }
-  .dark .window { box-shadow: 0 40px 90px -30px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.09); }
-  .chrome { height: 44px; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: #f1f3f4; border-bottom: 1px solid #e1e3e6; }
-  .dots { display: flex; gap: 7px; }
-  .dots i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
-  .dots i:nth-child(2) { background: #febc2e; } .dots i:nth-child(3) { background: #28c840; }
-  .url { flex: 1; height: 28px; border-radius: 999px; background: #fff; display: flex; align-items: center; gap: 8px; padding: 0 14px;
-    font-size: 13px; color: #3c4043; }
-  .url::before { content: ''; width: 9px; height: 11px; border-radius: 2px; border: 1.6px solid #5f6368; border-top-width: 4px; }
-  .tools { display: flex; align-items: center; gap: 14px; }
-  .ghost { width: 16px; height: 16px; border-radius: 50%; background: #c4c7cb; }
-  .ext { position: relative; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; }
-  .ext.open { background: rgba(60,64,67,.12); }
-  .ext img { width: 16px; height: 16px; display: block; }
-  .ext .badge { position: absolute; right: -5px; bottom: 0; min-width: 14px; padding: 0 3px; border-radius: 3px; background: #18181b;
-    color: #fff; font: 700 9px/12px -apple-system, sans-serif; text-align: center; box-shadow: 0 0 0 1.5px #f1f3f4; }
-  .dark .chrome { background: #35363a; border-color: #2b2c2f; }
-  .dark .url { background: #202124; color: #e8eaed; } .dark .url::before { border-color: #9aa0a6; }
-  .dark .ghost { background: #5f6368; }
-  .dark .ext .badge { box-shadow: 0 0 0 1.5px #35363a; }
-  .content img { display: block; width: 100%; }
-  .popup { position: absolute; border-radius: 10px; overflow: hidden; background: #fff;
-    box-shadow: 0 26px 60px -14px rgba(0,0,0,.4), 0 0 0 1px rgba(0,0,0,.08); }
-  .popup.dk { background: #0e0e10; box-shadow: 0 26px 60px -14px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.1); }
-  .popup img { display: block; width: 100%; }
-  .label { position: absolute; font-size: 14px; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: #fff;
-    box-shadow: 0 0 0 1px rgba(17,17,19,.08); display: flex; align-items: center; gap: 8px; }
-  .label.on { background: #111113; color: #fff; }
-  .label .dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
-  .label.on .dot { background: #34d399; }
-  .center { text-align: center; left: 0; right: 0; }
+  body { position: relative; overflow: hidden; -webkit-font-smoothing: antialiased;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; }
+  .light { color: #111113; background: linear-gradient(#fbfbfc, #ececef); }
+  .dark { color: #f5f5f7; background: radial-gradient(980px 620px at 50% 72%, #45444f 0%, #2a2931 34%, #17171b 66%, #0d0d10 100%); }
+  .head { position: absolute; left: 0; right: 0; top: 62px; text-align: center; }
+  h1 { font-size: 66px; line-height: 1.04; font-weight: 700; letter-spacing: -0.032em; word-spacing: 0.05em; }
+  h1 em { margin-left: 0.07em; }
+  .sub { margin-top: 16px; font-size: 25px; line-height: 1.4; letter-spacing: -0.014em; color: #6e6e76; }
+  .dark .sub { color: #a0a0a9; }
+  img { display: block; width: 100%; }
+  .obj { position: absolute; overflow: hidden; background: #fff; border-radius: 18px;
+    box-shadow: 0 0 0 1px rgba(17,17,19,.06), 0 2px 4px rgba(17,17,19,.04), 0 14px 28px -8px rgba(17,17,19,.12), 0 50px 90px -24px rgba(17,17,19,.28); }
+  .dark .obj { box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 30px 60px -12px rgba(0,0,0,.5), 0 70px 120px -20px rgba(0,0,0,.7); }
+  .bar { position: relative; height: 46px; background: #fff; border-bottom: 1px solid #ececef; }
+  .bar i { position: absolute; top: 18px; width: 10px; height: 10px; border-radius: 50%; background: #dcdce0; }
+  .bar span { position: absolute; left: 50%; top: 9px; transform: translateX(-50%); width: 300px; height: 28px; border-radius: 9px; background: #f4f4f6;
+    font-size: 13px; line-height: 28px; text-align: center; color: #55555d; }
+  .bar .ext { position: absolute; right: 30px; top: 11px; width: 22px; height: 22px; }
+  .bar .ext b { position: absolute; left: 15px; top: 14px; padding: 0 3.5px; border-radius: 4px; background: #18181b; color: #fff; font-size: 9px; line-height: 12px; box-shadow: 0 0 0 1.5px #fff; }
+  .obj.dk { background: #0b0b0d; }
+  .dk .bar { background: #17171a; border-color: #26262a; } .dk .bar i { background: #3a3a40; } .dk .bar span { background: #232327; color: #b5b5bd; }
 `;
 
-function windowHtml({ x, y, w, shot, url = DEMO_HOST, icon = iconOn, badge = '', open = false, ratio = 700 / 1100 }) {
-  return `
-    <div class="window" style="left:${x}px;top:${y}px;width:${w}px">
-      <div class="chrome">
-        <div class="dots"><i></i><i></i><i></i></div>
-        <div class="url">${url}</div>
-        <div class="tools"><span class="ghost"></span><span class="ghost"></span>
-          <span class="ext ${open ? 'open' : ''}"><img src="${icon}">${badge ? `<span class="badge">${badge}</span>` : ''}</span>
-        </div>
-      </div>
-      <div class="content" style="height:${Math.round(w * ratio)}px;overflow:hidden"><img src="${shot}"></div>
-    </div>`;
+const head = (title, sub) => `<div class="head"><h1>${title}</h1><p class="sub">${sub}</p></div>`;
+
+function browser({ x, y, w, shot, url = DEMO_HOST, icon = iconOn, count = badge, dark = false, h = '' }) {
+  return `<div class="obj ${dark ? 'dk' : ''}" style="left:${x}px;top:${y}px;width:${w}px;${h ? `height:${h}px` : ''}">
+    <div class="bar"><i style="left:18px"></i><i style="left:35px"></i><i style="left:52px"></i><span>${url}</span>
+      ${icon ? `<div class="ext"><img src="${icon}">${count ? `<b>${count}</b>` : ''}</div>` : ''}</div>
+    <img src="${shot}"></div>`;
 }
 
-function popupHtml({ x, y, w, shot, dark = false }) {
-  return `<div class="popup ${dark ? 'dk' : ''}" style="left:${x}px;top:${y}px;width:${w}px"><img src="${shot}"></div>`;
-}
+const popup = ({ x, y, k, shot }) =>
+  `<div class="obj" style="left:${x}px;top:${y}px;width:${shot.w * k}px;border-radius:${18 * k}px"><img src="${shot.src}"></div>`;
 
-function textHtml({ x, y, w, title, sub, bullets = [], dark = false }) {
-  return `
-    <div class="text" style="left:${x}px;top:${y}px;width:${w}px">
-      <div class="brand">${MARK(dark)}Nope</div>
-      <h1>${title}</h1>
-      <p class="sub">${sub}</p>
-      ${bullets.length ? `<ul>${bullets.map((b) => `<li>${b}</li>`).join('')}</ul>` : ''}
-    </div>`;
-}
+const center = (w) => (1280 - w) / 2;
 
-const W = 1280;
-const H = 800;
-const slides = [
-  {
-    file: 'screenshots/01-ads-nope.png',
-    theme: 'light',
-    body:
-      textHtml({
-        x: 68, y: 205, w: 360,
-        title: 'Ads? Nope.',
-        sub: 'Fast, private ad and tracker blocking in every tab, from the moment you install it.',
-        bullets: ['Blocks ads, trackers and pop-ups', 'Clears cookie banners and empty ad boxes', 'Nothing you browse leaves your device'],
-      }) +
-      windowHtml({ x: 462, y: 133, w: 770, shot: shots.pageActive, badge: badgeCount, open: true }) +
-      popupHtml({ x: 930, y: 173, w: 280, shot: shots.popupLight }),
-  },
-  {
-    file: 'screenshots/02-before-after.png',
-    theme: 'light',
-    body: `
-      <div class="text center" style="top:62px">
-        <h1 style="font-size:46px">The page you came for. Nothing else.</h1>
-        <p class="sub" style="margin-top:12px">The same article, without Nope and with it.</p>
-      </div>
-      <div class="label" style="left:64px;top:214px"><span class="dot"></span>Without Nope</div>
-      <div class="label on" style="left:660px;top:214px"><span class="dot"></span>With Nope</div>
-      ${windowHtml({ x: 64, y: 260, w: 556, shot: shots.pageBefore, icon: iconOff })}
-      ${windowHtml({ x: 660, y: 260, w: 556, shot: shots.pageActive, badge: badgeCount })}`,
-  },
-  {
-    file: 'screenshots/03-pause-tab.png',
-    theme: 'light',
-    body:
-      textHtml({
-        x: 68, y: 215, w: 360,
-        title: 'Off for one tab. On everywhere else.',
-        sub: `Pause just this tab with one click or ${SHORTCUT}. Allow a site you want to support, or switch Nope off everywhere.`,
-      }) +
-      windowHtml({ x: 462, y: 133, w: 770, shot: shots.pageBefore, icon: iconOff, open: true }) +
-      popupHtml({ x: 930, y: 173, w: 280, shot: shots.popupPaused }),
-  },
-  {
-    file: 'screenshots/04-hide-anything.png',
-    theme: 'light',
-    body:
-      textHtml({
-        x: 68, y: 245, w: 340,
-        title: 'Point. Click. Gone.',
-        sub: 'Hide any leftover banner, pop-up or widget. Nope remembers it for that site, and you can undo it any time.',
-      }) +
-      windowHtml({ x: 442, y: 126, w: 790, shot: shots.picker, badge: badgeCount }),
-  },
-  {
-    file: 'screenshots/05-settings-dark.png',
-    theme: 'dark',
-    body:
-      textHtml({
-        x: 68, y: 245, w: 350, dark: true,
-        title: 'See everything Nope blocks.',
-        sub: 'Lifetime stats, filter lists, allowed sites and hidden elements, in light or dark mode.',
-      }) +
-      windowHtml({ x: 462, y: 133, w: 770, shot: shots.optionsDark, url: 'Nope settings' }),
-  },
-];
-
-const promoSmall = {
-  file: 'promo-small-440x280.jpg',
-  w: 440,
-  h: 280,
-  html: `
-    <body class="dark" style="width:440px;height:280px">
-      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px">
-        <div style="display:flex;align-items:center;gap:14px">
-          <div style="width:68px;height:68px">${MARK(true).replace('class="mark"', 'class="mark" style="width:68px;height:68px"')}</div>
-          <div style="font-size:60px;font-weight:800;letter-spacing:-0.045em;line-height:1">Nope</div>
-        </div>
-        <div style="font-size:17px;color:#a1a1aa;font-weight:500">Ad &amp; tracker blocker</div>
-      </div>
-    </body>`,
+const screens = {
+  '01-ads-nope': ['dark', () => head('Ads? Nope.', 'Fast, private ad and tracker blocking in every tab.') + popup({ x: center(340 * 1.22), y: 242, k: 1.22, shot: shots.popup })],
+  '02-the-page': ['light', () =>
+    head('The page you came for.', 'Without the ads, pop-ups and cookie banners around it.') +
+    browser({ x: 576, y: 272, w: 640, shot: shots.ads, icon: iconOff, count: '' }) +
+    browser({ x: 64, y: 240, w: 740, shot: shots.clean })],
+  '03-one-tab': ['light', () => head('Pause one tab.<em></em> Not the rest.', 'One click or Alt+Shift+B. Every other tab stays protected.') + popup({ x: center(340 * 1.75), y: 246, k: 1.75, shot: shots.paused })],
+  '04-hide-anything': ['light', () => head('Hide anything else.', 'Pick it once and it stays gone on that site.') + browser({ x: center(980), y: 242, w: 980, shot: shots.picker })],
+  '05-statistics': ['dark', () => head('See what never loaded.', 'Lifetime totals, kept only on your device.') + browser({ x: center(1000), y: 242, w: 1000, shot: shots.settings, url: 'Nope settings', icon: '', dark: true })],
 };
 
-const promoMarquee = {
-  file: 'promo-marquee-1400x560.jpg',
-  w: 1400,
-  h: 560,
-  html: `
-    <body class="dark" style="width:1400px;height:560px">
-      ${textHtml({ x: 96, y: 150, w: 460, dark: true, title: '<span style="font-size:76px">Ads? Nope.</span>', sub: 'Fast, private ad and tracker blocking in every tab. Pause it everywhere, or just where you want.' })}
-      ${windowHtml({ x: 640, y: 70, w: 820, shot: shots.pageActive, badge: badgeCount, open: true })}
-      ${popupHtml({ x: 1080, y: 112, w: 290, shot: shots.popupLight })}
-    </body>`,
-};
+// ---------------------------------------------------------------------------
+// 3. Promo tiles
+// ---------------------------------------------------------------------------
+
+const PROMO_CSS = `
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { position: relative; overflow: hidden; -webkit-font-smoothing: antialiased; color: #f4f4f5;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
+    background: radial-gradient(900px 600px at 82% 6%, #2a2931 0%, rgba(42,41,49,0) 65%), #0b0b0e; }
+  img { display: block; width: 100%; }
+  .tile { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+  .tile div { display: flex; align-items: center; gap: 14px; font-size: 60px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
+  .tile svg { width: 68px; height: 68px; }
+  .tile p { font-size: 17px; font-weight: 500; color: #a1a1aa; }
+  .text { position: absolute; left: 96px; top: 150px; width: 460px; }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 26px; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+  .brand svg { width: 32px; height: 32px; }
+  h1 { font-size: 76px; line-height: 1.05; font-weight: 800; letter-spacing: -0.024em; }
+  .text p { margin-top: 18px; font-size: 19px; line-height: 1.5; color: #a1a1aa; }
+  .window { position: absolute; left: 640px; top: 70px; width: 820px; border-radius: 14px; overflow: hidden;
+    box-shadow: 0 40px 90px -30px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.09); }
+  .chrome { position: relative; height: 44px; background: #35363a; border-bottom: 1px solid #2b2c2f; }
+  .chrome i { position: absolute; top: 16px; width: 11px; height: 11px; border-radius: 50%; }
+  .chrome i.tool { top: 14px; width: 16px; height: 16px; background: #5f6368; }
+  .url { position: absolute; left: 75px; top: 8px; width: 629px; height: 28px; padding-left: 16px; border-radius: 14px; background: #202124;
+    font-size: 13px; line-height: 28px; color: #e8eaed; }
+  .popup { position: absolute; left: 1080px; top: 112px; width: 290px; border-radius: 10px; overflow: hidden; background: #fff;
+    box-shadow: 0 26px 60px -14px rgba(0,0,0,.4), 0 0 0 1px rgba(0,0,0,.08); }
+`;
+
+const MARK = `<svg viewBox="0 0 128 128"><rect x="9" y="9" width="110" height="110" rx="32" fill="#f4f4f5"/>
+  <path d="m45 45 38 38m0-38L45 83" stroke="#111113" stroke-width="16" stroke-linecap="round" fill="none"/></svg>`;
+
+const promoSmall = `<div class="tile"><div>${MARK}Nope</div><p>Ad &amp; tracker blocker</p></div>`;
+
+const promoMarquee = `
+  <div class="text"><div class="brand">${MARK}Nope</div><h1>Ads? Nope.</h1>
+    <p>Fast, private ad and tracker blocking in every tab. Pause it everywhere, or just where you want.</p></div>
+  <div class="window"><div class="chrome">
+    <i style="left:14px;background:#ff5f57"></i><i style="left:32px;background:#febc2e"></i><i style="left:50px;background:#28c840"></i>
+    <div class="url">${DEMO_HOST}</div><i class="tool" style="left:718px"></i><i class="tool" style="left:748px"></i></div>
+    <img src="${shots.marqueePage}"></div>
+  <div class="popup"><img src="${shots.marqueePopup.src}"></div>`;
+
+// ---------------------------------------------------------------------------
+// 4. Render
+// ---------------------------------------------------------------------------
 
 await mkdir(path.join(OUT, 'screenshots'), { recursive: true });
-const tmp = await mkdtemp(path.join(os.tmpdir(), 'nope-store-'));
 const canvas = await ctx.newPage();
 
-async function render({ file, w, h, html, type }) {
-  const src = path.join(tmp, 'slide.html');
-  await writeFile(src, `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}</style></head>${html}</html>`);
-  await canvas.setViewportSize({ width: w, height: h });
-  await canvas.goto('file://' + src);
-  await wait(300);
-  const out = path.join(OUT, file);
-  await canvas.screenshot({ path: out, type, scale: 'css', quality: type === 'jpeg' ? 95 : undefined });
+async function render({ file, width = 1280, height = 800, css, theme = '', body }) {
+  await canvas.setViewportSize({ width, height });
+  await canvas.setContent(
+    `<!doctype html><html><head><meta charset="utf-8"><style>${css} body { width: ${width}px; height: ${height}px; }</style></head><body class="${theme}">${body}</body></html>`,
+  );
+  await wait(400);
+  const jpeg = file.endsWith('.jpg') ? { type: 'jpeg', quality: 95 } : {};
+  await canvas.screenshot({ path: path.join(OUT, file), scale: 'css', ...jpeg });
   console.log(`store/${file}`);
 }
 
-for (const s of slides) {
-  await render({ file: s.file, w: W, h: H, type: 'png', html: `<body class="${s.theme}" style="width:${W}px;height:${H}px">${s.body}</body>` });
+for (const [name, [theme, body]] of Object.entries(screens)) {
+  await render({ file: `screenshots/${name}.png`, css: CSS, theme, body: body() });
 }
-await render({ ...promoSmall, type: 'jpeg' });
-await render({ ...promoMarquee, type: 'jpeg' });
+await render({ file: 'promo-small-440x280.jpg', width: 440, height: 280, css: PROMO_CSS, body: promoSmall });
+await render({ file: 'promo-marquee-1400x560.jpg', width: 1400, height: 560, css: PROMO_CSS, body: promoMarquee });
 
-await rm(tmp, { recursive: true, force: true });
 await ctx.close();
 server.close();
