@@ -2,7 +2,7 @@
 
 A Manifest V3 ad and tracker blocker. It runs in every tab automatically, and you can switch it off everywhere, for one tab, or for one site.
 
-Website: <https://nope.stiv.uz> · Privacy policy: <https://nope.stiv.uz/privacy>
+[Add to Chrome](https://chromewebstore.google.com/detail/nkhdljhhbjkdajoapnjeghecaeioagll) · Website: <https://nope.stiv.uz> · Privacy policy: <https://nope.stiv.uz/privacy>
 
 ## Install (developer mode)
 
