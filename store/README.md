@@ -126,7 +126,7 @@ Adds a "Hide this element…" item to the right-click menu so users can remove u
 
 **Host permission justification** (`<all_urls>`):
 ```
-Ads and cookie banners appear on any website, so the extension needs access to all sites to (1) hide empty ad containers and consent banners with CSS, (2) apply the user's own hidden-element rules, and (3) replace blocked ad and analytics scripts (Google Publisher Tag, AdSense, Analytics, Tag Manager) with harmless local stubs so pages that depend on them don't break. No page content is read, stored or transmitted.
+Ads and cookie banners appear on any website, so the extension needs access to all sites to (1) hide empty ad containers and consent banners with CSS, (2) apply the user's own hidden-element rules, and (3) replace blocked ad and analytics scripts (Google Publisher Tag, AdSense, Analytics, Tag Manager) with harmless local stubs so pages that depend on them don't break. No page content is transmitted. The only thing kept from a page is a short description of an element the user chose to hide, stored on the device.
 ```
 
 **Are you using remote code?** Choose **No, I am not using remote code**. All scripts and filter lists ship inside the package.

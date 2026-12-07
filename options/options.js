@@ -8,8 +8,16 @@ let settings = null;
 let stats = null;
 let ruleCounts = {};
 
+/** Changes sent to the background that haven't been answered yet, and how many there have been. */
+let saving = 0;
+let epoch = 0;
+
 async function load() {
-  [settings, stats] = await Promise.all([send('getSettings'), send('getStats')]);
+  const asked = epoch;
+  const next = await Promise.all([send('getSettings'), send('getStats')]);
+  // A change made meanwhile is newer than this answer, and loads again once it is saved.
+  if (saving || asked !== epoch) return;
+  [settings, stats] = next;
   render();
 }
 
@@ -265,10 +273,14 @@ setTimeout(reveal, 1500);
 // ---- Actions ----------------------------------------------------------------
 
 async function update(type, payload) {
+  saving++;
+  epoch++;
   try {
     await send(type, payload);
   } catch (err) {
     console.error('[Nope]', err);
+  } finally {
+    saving--;
   }
   await load();
 }
@@ -346,7 +358,7 @@ $('importFile').addEventListener('change', async (e) => {
     await send('importSettings', { data });
     note.textContent = 'Settings imported.';
   } catch (err) {
-    note.textContent = `Couldn’t import that file: ${err.message || 'invalid JSON'}`;
+    note.textContent = `Couldn’t import that file: ${err instanceof SyntaxError ? 'it isn’t valid JSON' : err.message}.`;
   }
   expand(note);
   await load();

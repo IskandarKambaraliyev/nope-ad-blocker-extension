@@ -312,7 +312,7 @@
 
   async function hide() {
     const el = selected();
-    if (!el) return;
+    if (!el || state.done) return; // done: a second click while the element folds away
     const selector = buildSelector(el);
     const label = describeForPeople(el);
     // Marked, so the element can come back if the rule is removed while this page is open.
@@ -462,6 +462,7 @@
 
   function onKey(e) {
     if (state.done) return;
+    if (e.key === 'Enter' && isOurs(e)) return; // the focused button does its own thing
     const keys = { Escape: teardown, ArrowUp: () => move(1), ArrowDown: () => move(-1), Enter: () => state.locked && hide() };
     const fn = keys[e.key];
     if (!fn) return;

@@ -5,7 +5,6 @@
   --bg: #f4f4f5;
   --panel: #ffffff;
   --inset: #f4f4f5;
-  --raised: #ffffff;
   --text: #111113;
   --muted: #6b6b73;
   --line: rgba(17, 17, 19, 0.08);
@@ -25,7 +24,6 @@
     --bg: #0b0b0d;
     --panel: #141417;
     --inset: #1b1b1f;
-    --raised: #26262b;
     --text: #f4f4f5;
     --muted: #9d9da6;
     --line: rgba(255, 255, 255, 0.08);

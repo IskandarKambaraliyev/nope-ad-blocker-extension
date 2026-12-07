@@ -393,6 +393,8 @@ function compileCosmetic(line, category, cosmetic, stats) {
   // (attribute values such as [style="width:300px;height:250px"]) are safe and ignored here.
   const unquoted = selector.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""');
   if (/[{};]|\/\*/.test(unquoted)) return stats.skip('unsafe-selector');
+  // No browser accepts :has() inside :has().
+  if (/:has\((?:[^()]|\([^()]*\))*:has\(/.test(unquoted)) return stats.skip('nested-has');
 
   const include = [];
   const exclude = [];

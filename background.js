@@ -345,14 +345,14 @@ const actions = {
   },
 
   async resetStats() {
-    const { stats } = await chrome.storage.local.get('stats');
-    await chrome.storage.local.set({ stats: { ...emptyStats(), lastTs: stats?.lastTs || Date.now() } });
+    await pollPromise; // a count still being saved would bring the old totals back
+    await chrome.storage.local.set({ stats: { ...emptyStats(), lastTs: Date.now() } });
   },
 
   async importSettings({ data }) {
-    if (!data || typeof data !== 'object') throw new Error('That file isn’t a Nope settings backup');
+    if (data?.app !== 'nope') throw new Error('it isn’t a Nope settings backup');
     const s = withDefaults(data);
-    s.allowlist = s.allowlist.map(normalizeHost).filter(isValidHost);
+    s.allowlist = [...new Set(s.allowlist.map(normalizeHost).filter(isValidHost))].sort();
     for (const [host, sels] of Object.entries(s.customRules)) {
       if (!isValidHost(host) || !Array.isArray(sels)) delete s.customRules[host];
       else s.customRules[host] = sels.filter((x) => typeof x === 'string' && x && !/[{}]/.test(x));
@@ -521,18 +521,19 @@ async function doPollStats(quota) {
   await chrome.storage.session.set({ gmrCalls: [...recent, now] });
 
   const stored = (await chrome.storage.local.get('stats')).stats || emptyStats();
-  let result;
+  const since = stored.lastTs || 0;
+  let matches;
   try {
-    result = await chrome.declarativeNetRequest.getMatchedRules({ minTimeStamp: stored.lastTs || 0 });
+    const { rulesMatchedInfo } = await chrome.declarativeNetRequest.getMatchedRules({ minTimeStamp: since });
+    matches = rulesMatchedInfo.filter((m) => m.timeStamp > since);
   } catch {
     return undefined; // quota or transient error — try again next tick
   }
+  if (!matches.length) return 0;
   const labels = await getLabels().catch(() => ({}));
   const stats = { ...emptyStats(), ...stored, byList: { ...stored.byList }, byDomain: { ...stored.byDomain } };
-  let maxTs = stored.lastTs || 0;
-  for (const m of result.rulesMatchedInfo) {
-    if (m.timeStamp <= (stored.lastTs || 0)) continue;
-    maxTs = Math.max(maxTs, m.timeStamp);
+  for (const m of matches) {
+    stats.lastTs = Math.max(stats.lastTs, m.timeStamp);
     const { ruleId, rulesetId } = m.rule;
     if (!RULESET_IDS.includes(rulesetId)) continue; // our own allow rules
     stats.total += 1;
@@ -540,7 +541,6 @@ async function doPollStats(quota) {
     const label = labels[rulesetId]?.[ruleId];
     if (label) stats.byDomain[label] = (stats.byDomain[label] || 0) + 1;
   }
-  stats.lastTs = maxTs;
   await chrome.storage.local.set({ stats });
   return stats.total - (stored.total || 0);
 }
@@ -583,8 +583,11 @@ chrome.commands?.onCommand.addListener(async (command, tab) => {
   if (command !== 'toggle-tab') return;
   tab ??= (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
   if (!tab?.id || !isSupportedUrl(tab.url)) return;
-  const paused = (await getPausedTabs()).includes(tab.id);
-  await serial(() => actions.setTabPaused({ tabId: tab.id, paused: !paused }));
+  // Read inside the queue, so a quick second press sees what the first one did.
+  await serial(async () => {
+    const paused = (await getPausedTabs()).includes(tab.id);
+    await actions.setTabPaused({ tabId: tab.id, paused: !paused });
+  });
   chrome.tabs.reload(tab.id).catch(() => {});
 });
 

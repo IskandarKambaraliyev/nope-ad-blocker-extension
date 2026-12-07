@@ -1,5 +1,5 @@
 {
-  "builtAt": "2026-12-05T04:49:55.098Z",
+  "builtAt": "2026-12-07T04:59:22.703Z",
   "rulesets": {
     "ads": {
       "rules": 9749,
@@ -63,7 +63,7 @@
   },
   "cosmetic": {
     "generic": 13931,
-    "sites": 31058,
-    "siteFilters": 51888
+    "sites": 31057,
+    "siteFilters": 51884
   }
 }
