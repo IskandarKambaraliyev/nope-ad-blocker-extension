@@ -111,7 +111,7 @@ What differs in Firefox:
 - **Site access can be taken back** in Firefox's add-on settings. Blocking keeps working without it, but page cleanup doesn't; the popup then offers to allow it again.
 - Frames ask the background for their tab's site and pause state, because Firefox has no `location.ancestorOrigins` and doesn't share session storage with content scripts.
 
-[store/firefox/README.md](store/firefox/README.md) has the addons.mozilla.org listing text, the notes to the reviewer and the upload steps.
+The listing texts, notes to the reviewers and upload steps are in [store/firefox/README.md](store/firefox/README.md) and [store/edge/README.md](store/edge/README.md).
 
 ### Building the Firefox package from source
 

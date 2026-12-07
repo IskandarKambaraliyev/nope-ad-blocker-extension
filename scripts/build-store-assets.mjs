@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Generates the Chrome Web Store images in store/:
 //   store/screenshots/01-05 (1280×800), store/promo-small-440x280.jpg,
-//   store/promo-marquee-1400x560.jpg
+//   store/promo-marquee-1400x560.jpg, and the logo and tiles for Microsoft Edge Add-ons as PNGs
+//   in store/edge/ (Edge takes the same screenshots)
 //
 // It loads the real extension into Chromium, opens a demo news page
 // (scripts/store-assets/demo-article.html, served as news.example.com) and captures the
@@ -265,6 +266,12 @@ const PROMO_CSS = `
 const MARK = `<svg viewBox="0 0 128 128"><rect x="9" y="9" width="110" height="110" rx="32" fill="#f4f4f5"/>
   <path d="m45 45 38 38m0-38L45 83" stroke="#111113" stroke-width="16" stroke-linecap="round" fill="none"/></svg>`;
 
+// The toolbar icon's mark, filling the square: Edge shows the logo on its own background.
+const edgeLogo = `<svg viewBox="9 9 110 110" width="300" height="300" style="display:block"><defs><linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#2d2c35"/><stop offset="1" stop-color="#0c0c10"/></linearGradient></defs>
+  <rect x="9" y="9" width="110" height="110" rx="32" fill="url(#ink)"/>
+  <path d="m45 45 38 38m0-38L45 83" stroke="#fff" stroke-width="16" stroke-linecap="round" fill="none"/></svg>`;
+
 const promoSmall = `<div class="tile"><div>${MARK}Nope</div><p>Ad &amp; tracker blocker</p></div>`;
 
 const promoMarquee = `
@@ -290,7 +297,7 @@ async function render({ file, width = 1280, height = 800, css, theme = '', body 
   );
   await wait(400);
   const jpeg = file.endsWith('.jpg') ? { type: 'jpeg', quality: 95 } : {};
-  await canvas.screenshot({ path: path.join(OUT, file), scale: 'css', ...jpeg });
+  await canvas.screenshot({ path: path.join(OUT, file), scale: 'css', omitBackground: !jpeg.type, ...jpeg });
   console.log(path.relative(ROOT, path.join(OUT, file)));
 }
 
@@ -299,8 +306,13 @@ for (const [name, [theme, body]] of Object.entries(screens)) {
 }
 // addons.mozilla.org has no promo tiles.
 if (!FIREFOX) {
-  await render({ file: 'promo-small-440x280.jpg', width: 440, height: 280, css: PROMO_CSS, body: promoSmall });
-  await render({ file: 'promo-marquee-1400x560.jpg', width: 1400, height: 560, css: PROMO_CSS, body: promoMarquee });
+  for (const file of ['promo-small-440x280.jpg', 'edge/promo-small-440x280.png']) {
+    await render({ file, width: 440, height: 280, css: PROMO_CSS, body: promoSmall });
+  }
+  for (const file of ['promo-marquee-1400x560.jpg', 'edge/promo-large-1400x560.png']) {
+    await render({ file, width: 1400, height: 560, css: PROMO_CSS, body: promoMarquee });
+  }
+  await render({ file: 'edge/logo-300x300.png', width: 300, height: 300, css: 'body { margin: 0; }', body: edgeLogo });
 }
 
 await ctx.close();

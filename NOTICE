@@ -3,7 +3,7 @@ Nope — third-party notices
 Nope's own code is released under the MIT License (see LICENSE).
 
 Nope also ships community filter lists, in filters/third-party/, and the rules compiled
-from them: rules/ads.json, rules/trackers.json, rules/cookies.json, rules/cosmetic.json,
+from them: rules/ads.json, rules/trackers.json, rules/cookies.json, rules/cosmetic/,
 rules/labels.json and content/generic.css. Those lists and everything derived from them
 remain under their authors' licences:
 
@@ -21,5 +21,5 @@ remain under their authors' licences:
   © The EasyList authors — https://easylist.to/
   Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/).
 
-The lists were adapted: filters that Chrome's declarativeNetRequest engine cannot express
-were left out, and the rest were converted to its rule format.
+The lists were adapted: filters that the browser's declarativeNetRequest engine cannot
+express were left out, and the rest were converted to its rule format.
