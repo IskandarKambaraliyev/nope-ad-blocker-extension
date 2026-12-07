@@ -31,8 +31,9 @@ Nope is a Manifest V3 ad blocker for Chrome, also packaged for Edge and Firefox.
 - Firefox: 1.0.1 was submitted to addons.mozilla.org on December 7, 2026. The listing text,
   reviewer notes and upload steps are in `store/firefox/README.md`; build the package and its
   source together (`package:firefox`, then `source:firefox`).
-- Edge: 1.0.1 was submitted to Microsoft Edge Add-ons on December 7, 2026; see
-  `store/edge/README.md`. Microsoft doesn't allow the listing to mention other browsers. The
+- Edge: 1.0.1 is published on Microsoft Edge Add-ons (December 7, 2026):
+  <https://microsoftedge.microsoft.com/addons/detail/dpodfkneimnofjplbecgpkgfoifbpjem>. The
+  guide is `store/edge/README.md`. Microsoft doesn't allow the listing to mention other browsers. The
   listing links to `store/edge/privacy-policy.md` on GitHub: don't move it, and keep it in step
   with the website's privacy policy.
 
@@ -54,6 +55,9 @@ Nope is a Manifest V3 ad blocker for Chrome, also packaged for Edge and Firefox.
   with `?.`): Safari on iPhone has no keyboard shortcuts, right-click menu or session-storage
   access level, and loads the background as a classic script (its sync merges `lib/shared.js`
   into it, so keep `background.js`'s imports to that one module).
+- On a busy computer the popup can take seconds to appear in Edge and Chrome (measured in 158).
+  That is a browser bug, <https://issues.chromium.org/issues/549552319>, and an empty extension
+  has it too. Loading the popup's scripts after it shows was measured and didn't help.
 - Short, visitor-started animations use the shared helpers in `lib/` (`motion.js`,
   `springs.js`, `switch.js`), which are ports of the owner's ui project
   (`~/Desktop/react/ui`).
