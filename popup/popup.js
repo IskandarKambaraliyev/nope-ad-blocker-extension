@@ -36,7 +36,7 @@ const COPY = {
   on: (s) =>
     COUNTS_PAGE
       ? { status: 'Protected', count: formatFull(s.pageCount), label: `ads & trackers blocked on ${s.host}` }
-      : { status: 'Protected', count: 'Ads are blocked', label: `Nope is blocking ads & trackers on ${s.host}` },
+      : { status: 'Protected', count: 'Ads are blocked', label: `along with trackers on ${s.host}` },
   paused: () => ({
     status: 'Paused on this tab',
     count: 'Ads are showing',

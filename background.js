@@ -564,7 +564,8 @@ async function statsTick() {
   }
 }
 
-chrome.alarms.onAlarm.addListener((alarm) => {
+// Firefox's package leaves the alarms permission out: there is nothing to count there.
+chrome.alarms?.onAlarm.addListener((alarm) => {
   if (alarm.name === STATS_ALARM) statsTick();
 });
 

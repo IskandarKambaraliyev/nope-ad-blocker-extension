@@ -102,7 +102,7 @@ The Chrome Web Store asks you to justify each permission:
 
 ## Firefox and Edge
 
-The code is the same in every browser and checks at run time where it is (`BROWSER` in `lib/shared.js`). Edge takes the Chrome package as it is. For Firefox, `scripts/package.mjs` writes its own manifest: the background runs as an event page instead of a service worker, the add-on id is `nope@stiv.uz` (permanent once listed), Firefox 140 or newer, and it states that Nope collects no data.
+The code is the same in every browser and checks at run time where it is (`BROWSER` in `lib/shared.js`). Edge takes the Chrome package as it is. For Firefox, `scripts/package.mjs` writes its own manifest: the background runs as an event page instead of a service worker, the add-on id is `nope@stiv.uz` (permanent once listed), desktop Firefox 140 or newer, and it states that Nope collects no data.
 
 What differs in Firefox:
 
@@ -110,7 +110,18 @@ What differs in Firefox:
 - **30,000 rules at most.** Firefox loads up to 30,000 rules from the rulesets that start enabled and has no shared pool to borrow from, so a ruleset that doesn't fit is dropped whole. `npm run package:firefox` stops with an error if the lists grow past that.
 - **Site access can be taken back** in Firefox's add-on settings. Blocking keeps working without it, but page cleanup doesn't; the popup then offers to allow it again.
 - Frames ask the background for their tab's site and pause state, because Firefox has no `location.ancestorOrigins` and doesn't share session storage with content scripts.
-- addons.mozilla.org asks for the source of generated files (`rules/`, `content/generic.css`): this repository, with `npm run package:firefox` (Node 18 or newer, no dependencies).
+
+[store/firefox/README.md](store/firefox/README.md) has the addons.mozilla.org listing text, the notes to the reviewer and the upload steps.
+
+### Building the Firefox package from source
+
+addons.mozilla.org reviewers rebuild the package, because `rules/`, `content/generic.css` and `icons/` are generated. You need Node.js 18 or newer and the `zip` command. There is nothing to install with npm, and the build doesn't use the network:
+
+```bash
+npm run package:firefox   # → dist/nope-firefox.zip
+```
+
+The result matches the published package except for the build time (`builtAt`) in `rules/meta.json`. `npm run source:firefox` packs the source to upload with it, as `dist/nope-firefox-source.zip`.
 
 ## Limitations
 

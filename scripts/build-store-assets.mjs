@@ -9,8 +9,12 @@
 // over a single large piece of the real interface, on a quiet background. Only the
 // backgrounds, the headlines and the browser frames are drawn here.
 //
+// With `firefox` it makes the addons.mozilla.org set instead, in store/firefox/. Firefox can't
+// count blocked requests, so those pictures have no numbers: the pages are told that Chrome's
+// counting functions are missing, and Nope shows what it shows in Firefox.
+//
 // Needs Playwright:  npm i -D playwright && npx playwright install chromium
-// Usage:             node scripts/build-store-assets.mjs
+// Usage:             node scripts/build-store-assets.mjs [firefox]
 
 import http from 'node:http';
 import path from 'node:path';
@@ -20,7 +24,8 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, 'store');
+const FIREFOX = process.argv[2] === 'firefox';
+const OUT = path.join(ROOT, 'store', FIREFOX ? 'firefox' : '');
 const DEMO_HOST = 'news.example.com';
 const PAGE = { width: 1040, height: 660 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -70,7 +75,7 @@ const tabId = await ctl.evaluate(
   async (u) => (await chrome.tabs.query({})).find((t) => t.url?.startsWith(u))?.id,
   DEMO_URL,
 );
-const badge = await ctl.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId);
+const badge = FIREFOX ? '' : await ctl.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId);
 
 // Demo statistics, so the screens look lived-in.
 const setDemoStats = () =>
@@ -96,6 +101,14 @@ const setDemoStats = () =>
   );
 await setDemoStats();
 
+/** Makes an extension page find the same functions as in Firefox (see COUNTS_* in lib/shared.js). */
+const asInFirefox = (p) =>
+  p.addInitScript(() => {
+    for (const name of ['setExtensionActionOptions', 'getMatchedRules']) {
+      Object.defineProperty(chrome.declarativeNetRequest, name, { value: undefined });
+    }
+  });
+
 /** The popup, bound to the demo tab (a real popup can't be opened headless). */
 async function popupShot() {
   const p = await ctx.newPage();
@@ -104,6 +117,7 @@ async function popupShot() {
     const query = chrome.tabs.query.bind(chrome.tabs);
     chrome.tabs.query = async (info) => (info && info.active ? [await chrome.tabs.get(id)] : query(info));
   }, tabId);
+  if (FIREFOX) await asInFirefox(p);
   await p.goto(`chrome-extension://${extId}/popup/popup.html`);
   await wait(1400);
   const el = p.locator('.app');
@@ -130,6 +144,7 @@ await page.keyboard.press('Escape');
 await page.setViewportSize(PAGE);
 
 const opts = await ctx.newPage();
+if (FIREFOX) await asInFirefox(opts);
 await opts.emulateMedia({ colorScheme: 'dark' });
 await opts.setViewportSize({ width: 900, height: 640 });
 await opts.goto(`chrome-extension://${extId}/options/options.html`);
@@ -201,6 +216,9 @@ const popup = ({ x, y, k, shot }) =>
 
 const center = (w) => (1280 - w) / 2;
 
+const settingsWidth = FIREFOX ? 1024 : 1000; // ends the picture between two rows
+const settings = browser({ x: center(settingsWidth), y: 242, w: settingsWidth, shot: shots.settings, url: 'Nope settings', icon: '', dark: true });
+
 const screens = {
   '01-ads-nope': ['dark', () => head('Ads? Nope.', 'Fast, private ad and tracker blocking in every tab.') + popup({ x: center(340 * 1.22), y: 242, k: 1.22, shot: shots.popup })],
   '02-the-page': ['light', () =>
@@ -209,7 +227,9 @@ const screens = {
     browser({ x: 64, y: 240, w: 740, shot: shots.clean })],
   '03-one-tab': ['light', () => head('Pause one tab.<em></em> Not the rest.', 'One click or Alt+Shift+B. Every other tab stays protected.') + popup({ x: center(340 * 1.75), y: 246, k: 1.75, shot: shots.paused })],
   '04-hide-anything': ['light', () => head('Hide anything else.', 'Pick it once and it stays gone on that site.') + browser({ x: center(980), y: 242, w: 980, shot: shots.picker })],
-  '05-statistics': ['dark', () => head('See what never loaded.', 'Lifetime totals, kept only on your device.') + browser({ x: center(1000), y: 242, w: 1000, shot: shots.settings, url: 'Nope settings', icon: '', dark: true })],
+  ...(FIREFOX
+    ? { '05-your-choice': ['dark', () => head('Block what you choose.', 'Every list has its own switch.') + settings] }
+    : { '05-statistics': ['dark', () => head('See what never loaded.', 'Lifetime totals, kept only on your device.') + settings] }),
 };
 
 // ---------------------------------------------------------------------------
@@ -271,14 +291,17 @@ async function render({ file, width = 1280, height = 800, css, theme = '', body 
   await wait(400);
   const jpeg = file.endsWith('.jpg') ? { type: 'jpeg', quality: 95 } : {};
   await canvas.screenshot({ path: path.join(OUT, file), scale: 'css', ...jpeg });
-  console.log(`store/${file}`);
+  console.log(path.relative(ROOT, path.join(OUT, file)));
 }
 
 for (const [name, [theme, body]] of Object.entries(screens)) {
   await render({ file: `screenshots/${name}.png`, css: CSS, theme, body: body() });
 }
-await render({ file: 'promo-small-440x280.jpg', width: 440, height: 280, css: PROMO_CSS, body: promoSmall });
-await render({ file: 'promo-marquee-1400x560.jpg', width: 1400, height: 560, css: PROMO_CSS, body: promoMarquee });
+// addons.mozilla.org has no promo tiles.
+if (!FIREFOX) {
+  await render({ file: 'promo-small-440x280.jpg', width: 440, height: 280, css: PROMO_CSS, body: promoSmall });
+  await render({ file: 'promo-marquee-1400x560.jpg', width: 1400, height: 560, css: PROMO_CSS, body: promoMarquee });
+}
 
 await ctx.close();
 server.close();

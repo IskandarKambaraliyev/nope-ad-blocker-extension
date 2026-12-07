@@ -11,7 +11,9 @@
     "package": "npm run build && node scripts/package.mjs chrome",
     "package:edge": "npm run build && node scripts/package.mjs edge",
     "package:firefox": "npm run build && node scripts/package.mjs firefox",
-    "store-assets": "node scripts/build-store-assets.mjs"
+    "source:firefox": "rm -f dist/nope-firefox-source.zip && git ls-files -- . ':!store' ':!AGENTS.md' ':!CLAUDE.md' | zip -q dist/nope-firefox-source.zip -@",
+    "store-assets": "node scripts/build-store-assets.mjs",
+    "store-assets:firefox": "node scripts/build-store-assets.mjs firefox"
   },
   "engines": {
     "node": ">=18"

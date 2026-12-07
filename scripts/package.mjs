@@ -24,8 +24,10 @@ function firefoxManifest(chrome) {
   delete m.minimum_chrome_version;
   // Firefox runs the background as an event page rather than a service worker.
   m.background = { scripts: [chrome.background.service_worker], type: chrome.background.type };
-  // Firefox can't report matched rules yet, so this would only add an install warning.
-  m.permissions = m.permissions.filter((p) => p !== 'declarativeNetRequestFeedback');
+  // Firefox can't report matched rules yet, so there are no statistics: nothing would use these.
+  m.permissions = m.permissions.filter((p) => !['declarativeNetRequestFeedback', 'alarms'].includes(p));
+  // Desktop only: naming gecko_android here would also offer Nope on Firefox for Android, where
+  // it hasn't been tested.
   m.browser_specific_settings = {
     gecko: {
       id: GECKO_ID,
@@ -35,8 +37,6 @@ function firefoxManifest(chrome) {
       // Nope keeps everything on the device. addons.mozilla.org requires this to be stated.
       data_collection_permissions: { required: ['none'] },
     },
-    // Firefox for Android shows the data-collection line from 142.
-    gecko_android: { strict_min_version: '142.0' },
   };
   return m;
 }

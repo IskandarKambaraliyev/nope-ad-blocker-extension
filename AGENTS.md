@@ -25,10 +25,12 @@ Nope is a Manifest V3 ad blocker for Chrome, also packaged for Edge and Firefox.
 
 - 1.0.0 is published on the Chrome Web Store:
   <https://chromewebstore.google.com/detail/nkhdljhhbjkdajoapnjeghecaeioagll>
-- 1.0.1 is the next upload, and its release notes are final (the owner had the popup's
-  unhide list, the IA.BOX blocking and the lighter page loads added to them). Leave it as it
-  is: do not change its version number or its notes. Later work waits for the owner to decide
-  on a new version.
+- 1.0.1 was submitted for review on December 7, 2026 (commit 6ba298f), and its release notes
+  are final. Leave it as it is: do not change its version number or its notes. Later work waits
+  for the owner to decide on a new version.
+- Firefox: 1.0.1 is prepared for addons.mozilla.org but not uploaded yet. The listing text,
+  reviewer notes and upload steps are in `store/firefox/README.md`; build the package and its
+  source together (`package:firefox`, then `source:firefox`).
 
 ## Working on the extension
 
@@ -36,7 +38,7 @@ Nope is a Manifest V3 ad blocker for Chrome, also packaged for Edge and Firefox.
   `content/generic.css`; `npm run package` builds `dist/nope.zip` for the Chrome Web Store, and
   `package:edge` / `package:firefox` build `dist/nope-edge.zip` and `dist/nope-firefox.zip`
   (`scripts/package.mjs`). Don't rebuild `dist/nope.zip` unless the owner is preparing a Chrome
-  upload: it is the package waiting to go to the store.
+  upload: it is the package in review.
 - Firefox gets its own manifest from `scripts/package.mjs`. The code checks the browser at run
   time (`BROWSER`, `COUNTS_PAGE`, `COUNTS_STATS` in `lib/shared.js`). Firefox has no blocked
   counts, loads at most 30,000 rules (the Firefox package refuses to build past that), and
