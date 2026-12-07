@@ -1,4 +1,4 @@
-import { send, formatCount, formatFull } from '../lib/shared.js';
+import { BROWSER, COUNTS_PAGE, COUNTS_STATS, send, formatCount, formatFull } from '../lib/shared.js';
 import { swapText, swapLayer, tweenNumber, play, expand, collapse, rise, syncList } from '../lib/motion.js';
 import { enhanceSwitch, updateSwitches } from '../lib/switch.js';
 
@@ -32,11 +32,11 @@ function viewState(s) {
 }
 
 const COPY = {
-  on: (s) => ({
-    status: 'Protected',
-    count: formatFull(s.pageCount),
-    label: `ads & trackers blocked on ${s.host}`,
-  }),
+  // Firefox can't count blocked requests yet, so there the hero says what Nope does instead.
+  on: (s) =>
+    COUNTS_PAGE
+      ? { status: 'Protected', count: formatFull(s.pageCount), label: `ads & trackers blocked on ${s.host}` }
+      : { status: 'Protected', count: 'Ads are blocked', label: `Nope is blocking ads & trackers on ${s.host}` },
   paused: () => ({
     status: 'Paused on this tab',
     count: 'Ads are showing',
@@ -70,7 +70,7 @@ let countKey = null;
  */
 function renderCount(view, s, copy) {
   const el = $('pageCount');
-  const key = view === 'on' ? 'number' : copy.count;
+  const key = view === 'on' && COUNTS_PAGE ? 'number' : copy.count;
   if (key === countKey) {
     if (key === 'number') tweenNumber(el._layers.active, s.pageCount, formatFull);
     return;
@@ -172,8 +172,18 @@ function render() {
   if (first) reveal();
 }
 
-const EYE =
-  '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5Z" /><circle cx="10" cy="10" r="2.2" /></svg>';
+const SVG = 'http://www.w3.org/2000/svg';
+function svg(name, attrs, children = []) {
+  const el = document.createElementNS(SVG, name);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  el.append(...children);
+  return el;
+}
+const eyeIcon = () =>
+  svg('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' }, [
+    svg('path', { d: 'M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5Z' }),
+    svg('circle', { cx: '10', cy: '10', r: '2.2' }),
+  ]);
 
 /** One element hidden on this site: what it was, its selector, and a button to show it again. */
 function hiddenItem({ selector, label }) {
@@ -192,7 +202,7 @@ function hiddenItem({ selector, label }) {
   const show = document.createElement('button');
   show.type = 'button';
   show.className = 'unhide';
-  show.innerHTML = `${EYE}<span>Show</span>`;
+  show.append(eyeIcon(), Object.assign(document.createElement('span'), { textContent: 'Show' }));
   show.setAttribute('aria-label', `Show ${label || selector} again`);
   show.addEventListener('click', () => unhide([selector]));
   li.append(text, show);
@@ -262,6 +272,34 @@ setTimeout(reveal, 1200);
 const reloadBar = $('reloadBar');
 const showReload = () => expand(reloadBar, { gap: 12 });
 const hideReload = () => collapse(reloadBar, { gap: 12 });
+
+// Without access to sites Nope still blocks requests, but it can't hide anything inside pages.
+// Firefox lets people take that access back in its add-on settings; this asks for it again.
+// The check uses the page scripts' own patterns: they run as long as those are granted.
+const ALL_SITES = { origins: ['<all_urls>'] };
+const PAGE_SCRIPT_SITES = { origins: ['http://*/*', 'https://*/*'] };
+const accessBar = $('accessBar');
+if (BROWSER !== 'safari' && chrome.permissions?.contains) {
+  chrome.permissions.contains(PAGE_SCRIPT_SITES).then(
+    (ok) => {
+      if (!ok) expand(accessBar, { gap: 12 });
+    },
+    () => {},
+  );
+}
+$('accessBtn').addEventListener('click', () => {
+  chrome.permissions.request(ALL_SITES).then(
+    (granted) => {
+      if (!granted) return;
+      collapse(accessBar, { gap: 12 });
+      if (state?.supported) showReload(); // open pages get Nope's page scripts on reload
+    },
+    (err) => console.error('[Nope]', err),
+  );
+});
+
+// Lifetime statistics need the browser to report matched rules (Firefox doesn't yet).
+if (!COUNTS_STATS) document.querySelector('.stats').hidden = true;
 
 /**
  * Sends a change at once, even while an earlier one is still being saved (on Safari that can

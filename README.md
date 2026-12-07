@@ -1,4 +1,4 @@
-# Nope — Ad Blocker for Chrome
+# Nope — Ad Blocker for Chrome, Edge and Firefox
 
 A Manifest V3 ad and tracker blocker. It runs in every tab automatically, and you can switch it off everywhere, for one tab, or for one site.
 
@@ -86,8 +86,12 @@ Then click the reload icon on Nope's card in `chrome://extensions`.
 ## Publishing
 
 ```bash
-npm run package    # → dist/nope.zip, ready for the Chrome Web Store
+npm run package           # → dist/nope.zip, for the Chrome Web Store
+npm run package:edge      # → dist/nope-edge.zip, for Microsoft Edge Add-ons (the same files)
+npm run package:firefox   # → dist/nope-firefox.zip, for addons.mozilla.org
 ```
+
+`node scripts/package.mjs firefox --unpacked <dir>` also writes the files to `<dir>/firefox`, to load by hand (Firefox: `about:debugging` → This Firefox → Load Temporary Add-on → its `manifest.json`).
 
 The Chrome Web Store asks you to justify each permission:
 
@@ -96,12 +100,24 @@ The Chrome Web Store asks you to justify each permission:
 - `scripting`: inject the element picker.
 - `storage`, `alarms`, `contextMenus`: settings, the stats poll, and the right-click menu.
 
+## Firefox and Edge
+
+The code is the same in every browser and checks at run time where it is (`BROWSER` in `lib/shared.js`). Edge takes the Chrome package as it is. For Firefox, `scripts/package.mjs` writes its own manifest: the background runs as an event page instead of a service worker, the add-on id is `nope@stiv.uz` (permanent once listed), Firefox 140 or newer, and it states that Nope collects no data.
+
+What differs in Firefox:
+
+- **No counts.** Firefox can't yet report which rules matched (`getMatchedRules`) or show the blocked count on the toolbar icon, so the popup says what Nope does instead of a number, and the statistics are hidden. Blocking itself works the same.
+- **30,000 rules at most.** Firefox loads up to 30,000 rules from the rulesets that start enabled and has no shared pool to borrow from, so a ruleset that doesn't fit is dropped whole. `npm run package:firefox` stops with an error if the lists grow past that.
+- **Site access can be taken back** in Firefox's add-on settings. Blocking keeps working without it, but page cleanup doesn't; the popup then offers to allow it again.
+- Frames ask the background for their tab's site and pause state, because Firefox has no `location.ancestorOrigins` and doesn't share session storage with content scripts.
+- addons.mozilla.org asks for the source of generated files (`rules/`, `content/generic.css`): this repository, with `npm run package:firefox` (Node 18 or newer, no dependencies).
+
 ## Limitations
 
 - Filters Chrome's engine cannot express are skipped (see Filter lists). Some sites need those — scriptlets in particular — to remove every ad.
 - The community lists are a snapshot taken at build time; they update when a new version of Nope is published.
 - YouTube video ads come from the same servers as the videos, so network blocking can't remove them.
-- Chrome doesn't allow extensions to run on `chrome://` pages or the Chrome Web Store.
+- Browsers don't let extensions run on their own pages (`chrome://`, `edge://`, `about:`) or their add-on stores.
 
 ## License
 

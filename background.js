@@ -1,6 +1,6 @@
-// Nope service worker.
+// Nope background (a service worker in Chrome and Edge, a background script in Firefox).
 //
-// Blocking is done by Chrome itself through declarativeNetRequest (static
+// Blocking is done by the browser itself through declarativeNetRequest (static
 // rulesets in rules/*.json), so ads are blocked in every tab even while this
 // worker is asleep. The worker only reacts to user actions:
 //   • Global switch  → enable/disable the static rulesets.
@@ -20,6 +20,8 @@ import {
   hostFromUrl,
   hostMatches,
   isSupportedUrl,
+  COUNTS_PAGE,
+  COUNTS_STATS,
 } from './lib/shared.js';
 
 /** Filter lists switched in Settings, plus "cookies", which follows the cookie-banner option. */
@@ -310,7 +312,7 @@ const actions = {
 
     // With declarativeNetRequestFeedback, the badge text is the real per-page count.
     let pageCount = 0;
-    if (supported && s.enabled && Number.isInteger(tabId)) {
+    if (COUNTS_PAGE && supported && s.enabled && Number.isInteger(tabId)) {
       const text = await chrome.action.getBadgeText({ tabId }).catch(() => '');
       pageCount = parseInt(text, 10) || 0;
     }
@@ -372,8 +374,13 @@ const actions = {
 // Messages content scripts are allowed to send. Everything else must come from
 // one of our own extension pages.
 const contentActions = {
-  whoami(_msg, sender) {
-    return sender.tab?.id ?? -1;
+  /**
+   * A frame's tab: its id, its site (Firefox has no location.ancestorOrigins) and whether it
+   * is paused (Firefox doesn't share session storage with content scripts).
+   */
+  async tabState(_msg, sender) {
+    const tabId = sender.tab?.id ?? -1;
+    return { tabId, host: hostFromUrl(sender.tab?.url), paused: (await getPausedTabs()).includes(tabId) };
   },
   /** Sent by every top-level page as it starts: its tab and the element hiding for its site. */
   async pageCosmetics(_msg, sender) {
@@ -383,8 +390,12 @@ const contentActions = {
     } catch {
       // not a page with a host
     }
-    const hide = hostname ? await cosmeticsFor(hostname) : { ads: [], cookies: [], generichide: false };
-    return { tabId: sender.tab?.id ?? -1, ...hide };
+    const tabId = sender.tab?.id ?? -1;
+    const [hide, paused] = await Promise.all([
+      hostname ? cosmeticsFor(hostname) : { ads: [], cookies: [], generichide: false },
+      getPausedTabs().then((list) => list.includes(tabId)),
+    ]);
+    return { tabId, host: hostFromUrl(sender.url), paused, ...hide };
   },
   async addCustomRule(msg, sender) {
     return actions.addCustomRule({ host: hostFromUrl(sender.url), selector: msg.selector, label: msg.label });
@@ -392,7 +403,7 @@ const contentActions = {
 };
 
 // Read-only handlers answer at once instead of waiting behind mutations.
-const READ_ONLY = new Set([actions.getPopupState, contentActions.whoami, contentActions.pageCosmetics]);
+const READ_ONLY = new Set([actions.getPopupState, contentActions.tabState, contentActions.pageCosmetics]);
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const fromExtension = sender.id === chrome.runtime.id && sender.url?.startsWith(chrome.runtime.getURL(''));
@@ -492,6 +503,7 @@ let pollPromise = null;
 let lastPollAt = 0;
 
 function pollStats({ fromAlarm = false } = {}) {
+  if (!COUNTS_STATS) return Promise.resolve(undefined);
   if (pollPromise) return pollPromise;
   if (!fromAlarm && Date.now() - lastPollAt < 10_000) return Promise.resolve();
   pollPromise = doPollStats(fromAlarm ? QUOTA_ALARM : QUOTA_UI).finally(() => {
@@ -538,7 +550,7 @@ async function doPollStats(quota) {
 // on (armStatsAlarm, from tabs.onUpdated).
 let statsArmed = false;
 async function armStatsAlarm() {
-  if (statsArmed) return;
+  if (statsArmed || !COUNTS_STATS) return;
   statsArmed = true;
   const alarm = await chrome.alarms.get(STATS_ALARM);
   if (alarm?.periodInMinutes !== 2) await chrome.alarms.create(STATS_ALARM, { periodInMinutes: 2 });

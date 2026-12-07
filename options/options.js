@@ -1,4 +1,4 @@
-import { RULESETS, COSMETIC, send, formatFull, formatCount, normalizeHost, isValidHost } from '../lib/shared.js';
+import { RULESETS, COSMETIC, BROWSER, COUNTS_STATS, send, formatFull, formatCount, normalizeHost, isValidHost } from '../lib/shared.js';
 import { EASE, swapText, tweenNumber, play, expand, collapse, rise, syncList } from '../lib/motion.js';
 import { enhanceSwitch, updateSwitches } from '../lib/switch.js';
 
@@ -352,17 +352,26 @@ $('importFile').addEventListener('change', async (e) => {
   await load();
 });
 
-$('editShortcut').addEventListener('click', () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
+// Firefox opens its shortcut settings itself; Chrome and Edge have a page for them.
+const SHORTCUT_PAGES = { chrome: 'chrome://extensions/shortcuts', edge: 'edge://extensions/shortcuts' };
+$('editShortcut').addEventListener('click', () => {
+  if (chrome.commands?.openShortcutSettings) chrome.commands.openShortcutSettings();
+  else chrome.tabs.create({ url: SHORTCUT_PAGES[BROWSER] });
+});
 
 // ---- Init -------------------------------------------------------------------
 
 $('version').textContent = `Ads? Nope. · Version ${chrome.runtime.getManifest().version}`;
+
+// Statistics need the browser to report matched rules (Firefox doesn't yet).
+if (!COUNTS_STATS) $('statsTitle').closest('.panel').hidden = true;
 
 if (chrome.commands?.getAll) {
   chrome.commands.getAll().then((commands) => {
     const shortcut = commands.find((c) => c.name === 'toggle-tab')?.shortcut;
     $('shortcutSub').textContent = shortcut ? `Keyboard shortcut: ${shortcut}` : 'No shortcut assigned';
   });
+  if (!chrome.commands.openShortcutSettings && !SHORTCUT_PAGES[BROWSER]) $('editShortcut').hidden = true;
 } else {
   // No keyboard shortcuts in this browser (Safari on iPhone).
   $('editShortcut').closest('.row').remove();

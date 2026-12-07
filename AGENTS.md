@@ -1,8 +1,8 @@
 # Nope — notes for agents
 
-Nope is a Manifest V3 ad blocker for Chrome. The website (landing page, privacy policy, release
-notes) lives in a separate repository: `~/Desktop/react/nope-ad-blocker-landing`, with its own
-`AGENTS.md`.
+Nope is a Manifest V3 ad blocker for Chrome, also packaged for Edge and Firefox. The website
+(landing page, privacy policy, release notes) lives in a separate repository:
+`~/Desktop/react/nope-ad-blocker-landing`, with its own `AGENTS.md`.
 
 ## Versions and release notes
 
@@ -33,7 +33,14 @@ notes) lives in a separate repository: `~/Desktop/react/nope-ad-blocker-landing`
 ## Working on the extension
 
 - `npm run build` compiles the filter lists (`filters/`) into `rules/` and
-  `content/generic.css`; `npm run package` builds `dist/nope.zip` for the store.
+  `content/generic.css`; `npm run package` builds `dist/nope.zip` for the Chrome Web Store, and
+  `package:edge` / `package:firefox` build `dist/nope-edge.zip` and `dist/nope-firefox.zip`
+  (`scripts/package.mjs`). Don't rebuild `dist/nope.zip` unless the owner is preparing a Chrome
+  upload: it is the package waiting to go to the store.
+- Firefox gets its own manifest from `scripts/package.mjs`. The code checks the browser at run
+  time (`BROWSER`, `COUNTS_PAGE`, `COUNTS_STATS` in `lib/shared.js`). Firefox has no blocked
+  counts, loads at most 30,000 rules (the Firefox package refuses to build past that), and
+  doesn't share session storage with content scripts; see the README's "Firefox and Edge".
 - Keep the extension light: everything in `content/` runs on every page, and the service
   worker starts cold often. Measure before and after a change that adds work there.
 - A personal Safari (iPhone) build lives in `~/Desktop/swift/nope-safari` and copies this

@@ -22,23 +22,25 @@
   const matches = (host, list) => list.some((d) => host === d || host.endsWith('.' + d));
 
   const frameHost = normalize(location.hostname);
-  // The allowlist is keyed on the top-level site, even inside iframes.
-  const topHost = (() => {
+  const isTop = window.top === window;
+
+  // The allowlist is keyed on the top-level site, even inside iframes. Frames read it from
+  // ancestorOrigins; Firefox has none, so there it comes from the background (tabState).
+  const knownTopHost = (() => {
+    if (isTop) return frameHost;
     try {
       const origins = location.ancestorOrigins;
       if (origins && origins.length) return normalize(new URL(origins[origins.length - 1]).hostname);
     } catch {}
-    return frameHost;
+    return null;
   })();
 
   let desired = {};
-  let tabId = null;
   let generation = 0;
   const styles = {};
 
   // Top-level pages ask once for their site's element hiding from the filter lists. The answer
-  // also carries the tab id, which the pause check needs. Frames keep to the static CSS.
-  const isTop = window.top === window;
+  // also carries the tab's state (see tabState). Frames keep to the static CSS.
   const siteRules = (() => {
     if (!isTop) return Promise.resolve(null);
     try {
@@ -51,20 +53,38 @@
     }
   })();
 
-  async function getTabId() {
-    if (tabId !== null) return tabId;
-    const site = await siteRules;
-    if (site) {
-      tabId = site.tabId;
-      return tabId;
-    }
+  // The tab this page is in, as the background sees it: { tabId, host, paused }. Top-level
+  // pages have it from siteRules; a frame asks once, and only when it needs it.
+  const NO_TAB = { tabId: -1, host: '', paused: false };
+  let frameTab = null;
+  function tabState() {
+    if (isTop) return siteRules.then((site) => site || NO_TAB);
+    frameTab ??= (async () => {
+      try {
+        const res = await chrome.runtime.sendMessage({ type: 'tabState' });
+        return res && res.ok ? res.data : NO_TAB;
+      } catch {
+        return NO_TAB; // extension was reloaded
+      }
+    })();
+    return frameTab;
+  }
+
+  async function topHost() {
+    return knownTopHost ?? (normalize((await tabState()).host) || frameHost);
+  }
+
+  // Paused tabs are kept in session storage. Chrome and Edge share it with content scripts;
+  // Firefox doesn't, so there the background's answer is used (pausing reloads the tab).
+  async function isPaused() {
+    let pausedTabs;
     try {
-      const res = await chrome.runtime.sendMessage({ type: 'whoami' });
-      tabId = res && res.ok ? res.data : -1;
+      pausedTabs = (await chrome.storage.session.get('pausedTabs')).pausedTabs;
     } catch {
-      tabId = -1;
+      return (await tabState()).paused;
     }
-    return tabId;
+    if (!Array.isArray(pausedTabs) || !pausedTabs.length) return false;
+    return pausedTabs.includes((await tabState()).tabId);
   }
 
   function applyAttributes() {
@@ -121,20 +141,19 @@
   async function refresh() {
     const gen = ++generation;
     let local;
-    let session = {};
     try {
       local = await chrome.storage.local.get(['enabled', 'allowlist', 'cosmetic', 'customRules']);
-      session = await chrome.storage.session.get('pausedTabs').catch(() => ({}));
     } catch {
       return; // extension was reloaded; this script is orphaned
     }
-    const pausedTabs = Array.isArray(session.pausedTabs) ? session.pausedTabs : [];
-    const paused = pausedTabs.length > 0 && pausedTabs.includes(await getTabId());
+    const paused = await isPaused();
+    const allowlist = local.allowlist || [];
+    const allowed = allowlist.length > 0 && matches(await topHost(), allowlist);
     const site = await siteRules;
     if (gen !== generation) return; // a newer refresh is running
 
     const cosmetic = { generic: true, cookies: true, ...(local.cosmetic || {}) };
-    const off = local.enabled === false || matches(topHost, local.allowlist || []) || paused;
+    const off = local.enabled === false || allowed || paused;
     desired = {
       [ATTR_OFF]: off,
       // $generichide exceptions in the lists switch generic hiding off for their site.

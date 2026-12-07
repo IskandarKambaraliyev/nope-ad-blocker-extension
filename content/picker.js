@@ -257,7 +257,16 @@
     btn('child').disabled = state.level === 0;
     const sel = buildSelector(selected());
     const n = doc.querySelectorAll(sel).length;
-    msg.innerHTML = `Hide ${n === 1 ? 'this element' : `<b>${n}</b> matching elements`}? &nbsp;<kbd>↑</kbd> <kbd>↓</kbd> adjust`;
+    const tag = (name, text) => Object.assign(doc.createElement(name), { textContent: text });
+    msg.replaceChildren(
+      'Hide ',
+      ...(n === 1 ? ['this element'] : [tag('b', String(n)), ' matching elements']),
+      '? \u00a0',
+      tag('kbd', '↑'),
+      ' ',
+      tag('kbd', '↓'),
+      ' adjust',
+    );
     selOut.textContent = sel;
   }
 
