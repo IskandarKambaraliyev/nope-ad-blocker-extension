@@ -21,15 +21,17 @@ Nope is a Manifest V3 ad blocker for Chrome, also packaged for Edge and Firefox.
   release brings something worth opening a tab for after the update, and only once its notes
   are live on the site. Small updates (new filter lists, fixes) stay quiet.
 
-### Where the store stands (December 9, 2026)
+### Where the store stands (December 10, 2026)
 
 - Chrome: 1.0.1 is published on the Chrome Web Store (commit 6ba298f):
   <https://chromewebstore.google.com/detail/nkhdljhhbjkdajoapnjeghecaeioagll>. Its release
   notes are final. Leave it as it is: do not change its version number or its notes. Later work
   waits for the owner to decide on a new version.
-- Firefox: 1.0.1 was submitted to addons.mozilla.org on December 7, 2026. The listing text,
-  reviewer notes and upload steps are in `store/firefox/README.md`; build the package and its
-  source together (`package:firefox`, then `source:firefox`).
+- Firefox: 1.0.1 is published on Firefox Add-ons (December 10, 2026):
+  <https://addons.mozilla.org/firefox/addon/nope-ad-blocker/>. It passed Mozilla's automated
+  screening; a reviewer may still look at it later and ask for changes. The listing text, reviewer notes
+  and upload steps are in `store/firefox/README.md`; build the package and its source together
+  (`package:firefox`, then `source:firefox`).
 - Edge: 1.0.1 is published on Microsoft Edge Add-ons (December 7, 2026):
   <https://microsoftedge.microsoft.com/addons/detail/dpodfkneimnofjplbecgpkgfoifbpjem>. The
   guide is `store/edge/README.md`. Microsoft doesn't allow the listing to mention other browsers. The
